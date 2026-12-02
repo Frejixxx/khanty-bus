@@ -51,6 +51,17 @@ cd app
 npm run build
 ```
 
+## Сборка Android APK (Capacitor)
+
+```bash
+cd app
+npm run cap:sync
+cd android
+./gradlew :app:assembleDebug
+```
+
+Готовый APK собирается в `app/android/app/build/outputs/apk/debug/app-debug.apk`.
+
 ## Обновление расписания из PDF
 
 1. Обновите файлы в `scraper/pdfs/`.
@@ -68,4 +79,4 @@ python scraper/build_data.py
 - [x] Парсер официальных PDF-расписаний `dep-hm.ru` и кластеризация 105 остановочных узлов
 - [x] Офлайн-движок расписания и веб-интерфейс в мобильном формате
 - [x] Упрощение UI и очистка карточек от избыточной технической информации
-- [ ] Сборка Android APK через Capacitor
+- [x] Сборка Android APK через Capacitor

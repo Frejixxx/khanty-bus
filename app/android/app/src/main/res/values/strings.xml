@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Автобусы ХМ</string>
+    <string name="title_activity_main">Автобусы ХМ</string>
+    <string name="package_name">ru.khanty.bus</string>
+    <string name="custom_url_scheme">ru.khanty.bus</string>
+</resources>

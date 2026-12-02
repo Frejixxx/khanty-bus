@@ -15,3 +15,18 @@ __pycache__/
 Thumbs.db
 .vscode/
 .idea/
+
+# Android / Gradle build output & binaries
+app/android/.gradle/
+app/android/.gradle_home/
+app/android/.gradle_tmp/
+app/android/.android_home/
+app/android/build/
+app/android/app/build/
+app/android/local.properties
+app/android/capacitor-cordova-android-plugins/
+app/android/app/src/main/assets/public/
+*.apk
+*.aab
+*.jks
+*.keystore

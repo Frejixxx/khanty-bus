@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
+import { Capacitor } from '@capacitor/core';
+import { Geolocation } from '@capacitor/geolocation';
+import { StatusBar, Style } from '@capacitor/status-bar';
 import { Bus, Compass, MapPin, Moon, NavigationArrow, Path, Sun } from '@phosphor-icons/react';
 import rawDb from './data/khanty_transit.json';
 import type {
@@ -63,6 +66,13 @@ export function App() {
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute('content', theme === 'dark' ? '#050811' : '#e7eef9');
     localStorage.setItem('hm_theme_v2', JSON.stringify(theme));
+
+    if (Capacitor.isNativePlatform()) {
+      StatusBar.setStyle({ style: theme === 'dark' ? Style.Dark : Style.Light }).catch(() => {});
+      StatusBar.setBackgroundColor({
+        color: theme === 'dark' ? '#050811' : '#e7eef9',
+      }).catch(() => {});
+    }
   }, [theme]);
 
   useEffect(() => {
@@ -82,24 +92,50 @@ export function App() {
     return () => clearInterval(id);
   }, []);
 
-  const requestRealGps = (switchIfInside = false) => {
+  const applyGpsCoords = (lat: number, lon: number, switchIfInside: boolean) => {
+    const coords = { lat, lon };
+    setRealCoords(coords);
+    const distToCity = haversineMeters(coords.lat, coords.lon, HM_CENTER.lat, HM_CENTER.lon);
+    if (distToCity > 35000) {
+      setGpsError('Вы не в Ханты-Мансийске — выберите район вручную');
+      if (switchIfInside) setGpsMode('preset');
+    } else {
+      setGpsError(null);
+      setGpsMode('real');
+    }
+  };
+
+  const requestRealGps = async (switchIfInside = false) => {
+    if (Capacitor.isNativePlatform()) {
+      try {
+        let perms = await Geolocation.checkPermissions();
+        if (perms.location !== 'granted' && perms.coarseLocation !== 'granted') {
+          perms = await Geolocation.requestPermissions({
+            permissions: ['location', 'coarseLocation'],
+          });
+        }
+        if (perms.location !== 'granted' && perms.coarseLocation !== 'granted') {
+          setGpsError('Нет доступа к GPS — выберите район вручную');
+          return;
+        }
+        const pos = await Geolocation.getCurrentPosition({
+          enableHighAccuracy: true,
+          timeout: 8000,
+          maximumAge: 30000,
+        });
+        applyGpsCoords(pos.coords.latitude, pos.coords.longitude, switchIfInside);
+      } catch {
+        setGpsError('Не удалось определить GPS — выберите район вручную');
+      }
+      return;
+    }
+
     if (!('geolocation' in navigator)) {
       setGpsError('Геолокация недоступна в браузере');
       return;
     }
     navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        const coords = { lat: pos.coords.latitude, lon: pos.coords.longitude };
-        setRealCoords(coords);
-        const distToCity = haversineMeters(coords.lat, coords.lon, HM_CENTER.lat, HM_CENTER.lon);
-        if (distToCity > 35000) {
-          setGpsError('Вы не в Ханты-Мансийске — выберите район вручную');
-          if (switchIfInside) setGpsMode('preset');
-        } else {
-          setGpsError(null);
-          setGpsMode('real');
-        }
-      },
+      (pos) => applyGpsCoords(pos.coords.latitude, pos.coords.longitude, switchIfInside),
       (err) => {
         setGpsError(
           err.code === 1
@@ -112,7 +148,7 @@ export function App() {
   };
 
   useEffect(() => {
-    requestRealGps(true);
+    void requestRealGps(true);
   }, []);
 
   const effectiveNow = useMemo(() => {
