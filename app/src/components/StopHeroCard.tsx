@@ -2,12 +2,15 @@ import { motion } from 'framer-motion';
 import { Bus, CaretRight, PushPin } from '@phosphor-icons/react';
 import type { DayMode, RouteScope, StopCluster, StopDirectionGroup } from '../types/transit';
 import {
-  formatCountdown,
   formatDistance,
   getDirectionGroupsForScope,
   getUpcomingForDirectionGroup,
 } from '../utils/scheduleEngine';
-import { DirectionArrowIcon } from './DirectionCompass';
+import {
+  formatShortCountdown,
+  getDistinctNextStop,
+  shortDirectionTitle,
+} from '../utils/formatters';
 import { NextStopsInline } from './NextStopsHint';
 import { RouteBadge } from './RouteBadge';
 
@@ -25,10 +28,10 @@ interface StopHeroCardProps {
 
 const SPRING_TAP = { type: 'spring' as const, stiffness: 460, damping: 30 };
 
-function shortDirectionTitle(label: string): string {
-  return label
-    .replace('В сторону Учхоза · ОМК', 'На Учхоз · ОМК')
-    .replace('К Вокзалу · ул. Гагарина', 'К Вокзалу · Гагарина');
+function shortViaName(viaShort: string): string {
+  if (viaShort === 'через Объездную') return 'Объездная';
+  if (viaShort === 'через Гагарина') return 'Гагарина';
+  return viaShort;
 }
 
 export function StopHeroCard({
@@ -54,13 +57,13 @@ export function StopHeroCard({
               width: 36,
               height: 36,
               borderRadius: 11,
-              background: 'linear-gradient(145deg, rgba(70, 166, 255, 0.34), rgba(70, 166, 255, 0.1))',
-              border: '0.5px solid rgba(70, 166, 255, 0.4)',
-              boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.32)',
+              background: 'var(--pill-bg)',
+              border: '0.5px solid var(--glass-rim)',
+              boxShadow: 'var(--glass-tile-specular)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              color: 'var(--ios-blue)',
+              color: 'var(--text-primary)',
               flexShrink: 0,
             }}
           >
@@ -87,7 +90,7 @@ export function StopHeroCard({
               )}
             </div>
             {contextLabel && (
-              <div style={{ fontSize: 11.5, color: 'var(--ios-blue)', fontWeight: 600, marginTop: 1 }}>
+              <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', fontWeight: 600, marginTop: 2 }}>
                 {contextLabel}
               </div>
             )}
@@ -133,15 +136,16 @@ export function StopHeroCard({
           const first = upcoming[0];
           const nextOne = upcoming[1];
           const nextTwo = upcoming[2];
+          const distinctNext = getDistinctNextStop(stop, dg, first?.nextStops);
 
           const countdownColor =
             !first || first.isTomorrow
               ? 'var(--text-secondary)'
-              : first.minutesAway <= 8
+              : first.minutesAway <= 10
                 ? 'var(--ios-green)'
-                : first.minutesAway <= 18
-                  ? 'var(--ios-orange)'
-                  : 'var(--text-primary)';
+                : 'var(--text-primary)';
+
+          const viaClean = first && !first.isTomorrow && first.viaShort ? shortViaName(first.viaShort) : '';
 
           return (
             <motion.button
@@ -164,26 +168,23 @@ export function StopHeroCard({
             >
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 5, minWidth: 0 }}>
-                    <DirectionArrowIcon bearing={dg.bearing} size={11} color="var(--ios-blue)" />
-                    <span
-                      style={{
-                        fontSize: useTwoCol ? 13 : 14.5,
-                        fontWeight: 700,
-                        color: 'var(--text-primary)',
-                        lineHeight: 1.2,
-                        whiteSpace: 'nowrap',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                      }}
-                    >
-                      {shortDirectionTitle(dg.label)}
-                    </span>
-                  </div>
+                  <span
+                    style={{
+                      fontSize: useTwoCol ? 13.5 : 14.5,
+                      fontWeight: 700,
+                      color: 'var(--text-primary)',
+                      lineHeight: 1.2,
+                      whiteSpace: 'nowrap',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                    }}
+                  >
+                    {shortDirectionTitle(dg.label)}
+                  </span>
                   <CaretRight size={13} weight="bold" style={{ color: 'var(--text-tertiary)', flexShrink: 0 }} />
                 </div>
 
-                {(first?.nextStops?.[0] || dg.nextHint) && (
+                {distinctNext && (
                   <div
                     style={{
                       fontSize: 11.5,
@@ -195,8 +196,7 @@ export function StopHeroCard({
                     }}
                   >
                     <NextStopsInline
-                      nextHint={dg.nextHint}
-                      stops={first?.nextStops ? [first.nextStops[0]] : undefined}
+                      stops={[distinctNext]}
                       maxStops={1}
                       showLeadArrow
                     />
@@ -223,15 +223,17 @@ export function StopHeroCard({
                           ? 'Сейчас'
                           : `${first.minutesAway} мин`}
                     </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 5 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 6, whiteSpace: 'nowrap' }}>
                       <RouteBadge name={first.routeName} color={first.routeColor} size="sm" />
-                      <span className="tabular" style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text-secondary)' }}>
-                        {first.isTomorrow ? (serviceEndedToday ? 'рейсы ушли' : '') : first.time}
-                        {!first.isTomorrow && first.viaShort
-                          ? ` · ${first.viaShort === 'через Объездную' ? 'Объездная' : first.viaShort === 'через Гагарина' ? 'Гагарина' : ''}`
-                          : ''}
+                      <span className="tabular" style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)' }}>
+                        {first.time}
                       </span>
                     </div>
+                    {(viaClean || (first.isTomorrow && serviceEndedToday)) && (
+                      <div style={{ fontSize: 11, color: 'var(--text-tertiary)', marginTop: 3 }}>
+                        {first.isTomorrow ? 'рейсы ушли' : viaClean}
+                      </div>
+                    )}
                   </div>
 
                   {(nextOne || nextTwo) && (
@@ -292,7 +294,7 @@ export function CompactStopCard({
     <section className="ios-card" style={{ padding: '11px 13px', display: 'flex', flexDirection: 'column', gap: 8 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-          <Bus size={15} weight="fill" style={{ color: 'var(--ios-blue)', flexShrink: 0 }} />
+          <Bus size={15} weight="fill" style={{ color: 'var(--text-secondary)', flexShrink: 0 }} />
           <span style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
             {stop.name}
           </span>
@@ -327,10 +329,11 @@ export function CompactStopCard({
         </motion.button>
       </div>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         {dirGroups.map((dg) => {
           const { upcoming } = getUpcomingForDirectionGroup(dg, nowDate, dayMode, routeScope, 1);
           const first = upcoming[0];
+          const distinctNext = getDistinctNextStop(stop, dg, first?.nextStops);
 
           return (
             <motion.button
@@ -341,8 +344,8 @@ export function CompactStopCard({
               onClick={() => onSelectDirection(stop, dg)}
               className="glass-tile"
               style={{
-                padding: '8px 10px',
-                borderRadius: 13,
+                padding: '9px 10px',
+                borderRadius: 14,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
@@ -351,23 +354,19 @@ export function CompactStopCard({
                 textAlign: 'left',
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
-                <DirectionArrowIcon bearing={dg.bearing} size={10} color="var(--ios-blue)" />
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                    {shortDirectionTitle(dg.label)}
-                  </div>
-                  {(first?.nextStops?.[0] || dg.nextHint) && (
-                    <div style={{ fontSize: 11, color: 'var(--text-tertiary)', display: 'flex', alignItems: 'center', marginTop: 1 }}>
-                      <NextStopsInline
-                        nextHint={dg.nextHint}
-                        stops={first?.nextStops ? [first.nextStops[0]] : undefined}
-                        maxStops={1}
-                        showLeadArrow
-                      />
-                    </div>
-                  )}
+              <div style={{ minWidth: 0, flex: 1 }}>
+                <div style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  {shortDirectionTitle(dg.label)}
                 </div>
+                {distinctNext && (
+                  <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', marginTop: 2 }}>
+                    <NextStopsInline
+                      stops={[distinctNext]}
+                      maxStops={1}
+                      showLeadArrow
+                    />
+                  </div>
+                )}
               </div>
 
               <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
@@ -380,23 +379,19 @@ export function CompactStopCard({
                         fontSize: 13,
                         fontWeight: 700,
                         color:
-                          first.isTomorrow
-                            ? 'var(--text-secondary)'
-                            : first.minutesAway <= 8
-                              ? 'var(--ios-green)'
-                              : 'var(--text-primary)',
+                          !first.isTomorrow && first.minutesAway <= 10
+                            ? 'var(--ios-green)'
+                            : 'var(--text-primary)',
+                        minWidth: 46,
+                        textAlign: 'right',
                       }}
                     >
-                      {first.isTomorrow
-                        ? `завтра ${first.time}`
-                        : first.minutesAway === 0
-                          ? 'Сейчас'
-                          : `${first.minutesAway} мин`}
+                      {formatShortCountdown(first.minutesAway, first.time, first.isTomorrow)}
                     </span>
                   </>
                 ) : (
                   <span style={{ fontSize: 11.5, color: 'var(--text-tertiary)' }}>
-                    {formatCountdown(0, true)}
+                    Нет рейсов
                   </span>
                 )}
                 <CaretRight size={13} weight="bold" style={{ color: 'var(--text-tertiary)' }} />

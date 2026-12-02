@@ -6,9 +6,9 @@ interface RouteBadgeProps {
 
 export function RouteBadge({ name, color, size = 'md' }: RouteBadgeProps) {
   const sizes = {
-    sm: { minWidth: 24, height: 20, fontSize: 11.5, padding: '0 6px', borderRadius: 6.5 },
-    md: { minWidth: 30, height: 24, fontSize: 13, padding: '0 8px', borderRadius: 8 },
-    lg: { minWidth: 36, height: 28, fontSize: 14.5, padding: '0 10px', borderRadius: 9 },
+    sm: { minWidth: 23, height: 20, fontSize: 11.5, padding: '0 6px', borderRadius: 7 },
+    md: { minWidth: 29, height: 24, fontSize: 13, padding: '0 8px', borderRadius: 8 },
+    lg: { minWidth: 35, height: 28, fontSize: 14.5, padding: '0 10px', borderRadius: 9 },
   }[size];
 
   return (
@@ -20,8 +20,8 @@ export function RouteBadge({ name, color, size = 'md' }: RouteBadgeProps) {
         justifyContent: 'center',
         fontWeight: 700,
         color: '#FFFFFF',
-        background: `linear-gradient(180deg, ${color} 0%, ${color}dd 100%)`,
-        boxShadow: `inset 0 1px 0 rgba(255,255,255,0.32), 0 3px 10px ${color}45`,
+        background: `linear-gradient(180deg, ${color}eb 0%, ${color}cc 100%)`,
+        boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.24), 0 1px 3px rgba(0, 0, 0, 0.28)',
         letterSpacing: '-0.02em',
         lineHeight: 1,
         flexShrink: 0,

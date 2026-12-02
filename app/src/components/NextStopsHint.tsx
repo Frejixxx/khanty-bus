@@ -19,7 +19,7 @@ interface NextStopsInlineProps {
   maxStops?: number;
   prefix?: string;
   showLeadArrow?: boolean;
-  isOrSplit?: boolean;
+  wrap?: boolean;
 }
 
 export function NextStopsInline({
@@ -28,6 +28,7 @@ export function NextStopsInline({
   maxStops = 2,
   prefix,
   showLeadArrow = false,
+  wrap = false,
 }: NextStopsInlineProps) {
   const list = parseNextStops(nextHint, stops).slice(0, maxStops);
   if (list.length === 0) return null;
@@ -37,14 +38,15 @@ export function NextStopsInline({
       style={{
         display: 'inline-flex',
         alignItems: 'center',
-        gap: 3,
+        flexWrap: wrap ? 'wrap' : 'nowrap',
+        gap: wrap ? '2px 4px' : 3,
         maxWidth: '100%',
-        overflow: 'hidden',
-        whiteSpace: 'nowrap',
+        overflow: wrap ? 'visible' : 'hidden',
+        whiteSpace: wrap ? 'normal' : 'nowrap',
       }}
     >
       {showLeadArrow && (
-        <ArrowRight size={11} weight="bold" style={{ flexShrink: 0, opacity: 0.78 }} />
+        <ArrowRight size={11} weight="bold" style={{ flexShrink: 0, opacity: 0.72 }} />
       )}
       {prefix && (
         <span style={{ flexShrink: 0 }}>{prefix}</span>
@@ -63,11 +65,15 @@ export function NextStopsInline({
             <CaretRight size={10} weight="bold" style={{ flexShrink: 0, opacity: 0.55 }} />
           )}
           <span
-            style={{
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-            }}
+            style={
+              wrap
+                ? undefined
+                : {
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                  }
+            }
           >
             {name}
           </span>

@@ -16,13 +16,9 @@ import type {
   StopDirectionGroup,
   TransitRoute,
 } from '../types/transit';
-import {
-  filterBranches,
-  formatCountdown,
-  getFullDaySchedule,
-  getUpcomingForDirectionGroup,
-} from '../utils/scheduleEngine';
-import { StreetPlatformDiagram } from './DirectionCompass';
+import { filterBranches, getFullDaySchedule } from '../utils/scheduleEngine';
+import { shortDirectionTitle } from '../utils/formatters';
+import { NextStopsInline } from './NextStopsHint';
 import { RouteBadge } from './RouteBadge';
 
 interface DirectionSheetProps {
@@ -74,11 +70,6 @@ export function DirectionSheet({
     [directionGroup, nowDate, dayMode, routeScope, selectedRouteId]
   );
 
-  const { upcoming } = useMemo(
-    () => getUpcomingForDirectionGroup(directionGroup, nowDate, dayMode, routeScope, 3),
-    [directionGroup, nowDate, dayMode, routeScope]
-  );
-
   const groupedByHour = useMemo(() => {
     const map = new Map<string, typeof entries>();
     for (const e of entries) {
@@ -108,7 +99,6 @@ export function DirectionSheet({
     });
   }, [visibleBranches, routes, stop.name]);
 
-  const nextOne = upcoming[0];
   const yandexPointUrl = `https://yandex.ru/maps/?pt=${directionGroup.platformLon},${directionGroup.platformLat}&z=17&l=map`;
 
   return (
@@ -135,13 +125,13 @@ export function DirectionSheet({
           >
             <div style={{ minWidth: 0 }}>
               <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text-secondary)' }}>
-                {stop.name} · {dayType === 'weekday' ? 'Рабочие дни' : 'Выходные и праздники'}
+                {stop.name} · {dayType === 'weekday' ? 'Будни' : 'Выходные'}
               </div>
               <Drawer.Title style={{ margin: '2px 0 0', fontSize: 20, fontWeight: 700, letterSpacing: '-0.02em', color: 'var(--text-primary)' }}>
-                {directionGroup.label}
+                {shortDirectionTitle(directionGroup.label)}
               </Drawer.Title>
               <Drawer.Description className="sr-only">
-                Подробное расписание и схема остановок направления {directionGroup.label}
+                Подробное расписание и остановки направления {shortDirectionTitle(directionGroup.label)}
               </Drawer.Description>
             </div>
             <button
@@ -166,28 +156,47 @@ export function DirectionSheet({
           </div>
 
           {/* Scrollable Body */}
-          <div style={{ flex: 1, overflowY: 'auto', padding: '14px 16px calc(24px + env(safe-area-inset-bottom))', display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <div style={{ flexShrink: 0 }}>
-              <StreetPlatformDiagram stop={stop} selectedGroup={directionGroup} />
-            </div>
-
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', flexShrink: 0 }}>
-              {nextOne ? (
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <RouteBadge name={nextOne.routeName} color={nextOne.routeColor} size="md" />
-                  <span className="tabular" style={{ fontSize: 14, fontWeight: 600 }}>
-                    Ближайший {formatCountdown(nextOne.minutesAway, nextOne.isTomorrow)} ({nextOne.time})
-                  </span>
+          <div style={{ flex: 1, overflowY: 'auto', padding: '12px 16px calc(24px + env(safe-area-inset-bottom))', display: 'flex', flexDirection: 'column', gap: 12 }}>
+            {/* Compact Next Stops + Map Strip */}
+            <div
+              className="glass-tile"
+              style={{
+                padding: '10px 12px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 10,
+                flexShrink: 0,
+              }}
+            >
+              <div style={{ minWidth: 0, flex: 1 }}>
+                <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)', lineHeight: 1.35 }}>
+                  {directionGroup.nextHint ? (
+                    <NextStopsInline
+                      nextHint={directionGroup.nextHint}
+                      prefix="Далее:"
+                      maxStops={3}
+                      wrap
+                    />
+                  ) : (
+                    'Маршрут по направлению'
+                  )}
                 </div>
-              ) : (
-                <span style={{ fontSize: 13, color: 'var(--text-secondary)' }}>Рейсы не найдены</span>
-              )}
+                {stop.platforms.length > 1 && (
+                  <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', marginTop: 3, lineHeight: 1.3 }}>
+                    У остановки несколько павильонов — нужная сторона на карте
+                  </div>
+                )}
+              </div>
 
               <a
                 href={yandexPointUrl}
                 target="_blank"
                 rel="noreferrer"
+                className="glass-pill"
                 style={{
+                  borderRadius: 999,
+                  padding: '6px 10px',
                   fontSize: 12,
                   fontWeight: 600,
                   color: 'var(--ios-blue)',
@@ -195,15 +204,16 @@ export function DirectionSheet({
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: 4,
+                  flexShrink: 0,
                 }}
               >
-                <span>Точка на карте</span>
+                <span>На карте</span>
                 <ArrowSquareOut size={13} weight="bold" />
               </a>
             </div>
 
             {/* Sub-tab switcher with Spring Pill */}
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexShrink: 0 }}>
+            <div style={{ flexShrink: 0 }}>
               <div className="ios-segmented" style={{ width: '100%', display: 'grid', gridTemplateColumns: '1fr 1fr' }}>
                 <button
                   type="button"
@@ -215,7 +225,7 @@ export function DirectionSheet({
                     <motion.span layoutId="sheet-subtab" className="ios-seg-thumb" transition={SPRING_PILL} />
                   )}
                   <Clock size={14} weight={tab === 'schedule' ? 'fill' : 'regular'} />
-                  <span>Всё расписание</span>
+                  <span>Расписание</span>
                 </button>
                 <button
                   type="button"
@@ -227,7 +237,7 @@ export function DirectionSheet({
                     <motion.span layoutId="sheet-subtab" className="ios-seg-thumb" transition={SPRING_PILL} />
                   )}
                   <ListNumbers size={14} weight={tab === 'stops' ? 'fill' : 'regular'} />
-                  <span>Маршруты и остановки</span>
+                  <span>Остановки</span>
                 </button>
               </div>
             </div>
@@ -262,7 +272,7 @@ export function DirectionSheet({
                           type="button"
                           onClick={() => setSelectedRouteId(active ? 'all' : rp.id)}
                           style={{
-                            border: active ? `1.5px solid ${rp.color}` : '0.5px solid var(--glass-rim-soft)',
+                            border: active ? `1px solid ${rp.color}` : '0.5px solid var(--glass-rim-soft)',
                             borderRadius: 999,
                             padding: '5px 10px',
                             fontSize: 12.5,
@@ -279,8 +289,8 @@ export function DirectionSheet({
                         >
                           <span
                             style={{
-                              width: 8,
-                              height: 8,
+                              width: 7,
+                              height: 7,
                               borderRadius: 999,
                               background: rp.color,
                             }}
@@ -307,7 +317,7 @@ export function DirectionSheet({
                 >
                   {groupedByHour.length === 0 ? (
                     <div style={{ padding: 20, textAlign: 'center', fontSize: 13.5, color: 'var(--text-secondary)' }}>
-                      Нет рейсов для выбранного фильтра в этот день
+                      По этому фильтру рейсов нет
                     </div>
                   ) : (
                     groupedByHour.map(([hour, list], hIdx) => (
@@ -345,7 +355,7 @@ export function DirectionSheet({
                                 padding: '4px 8px',
                                 borderRadius: 9,
                                 background: e.isNext
-                                  ? 'rgba(56, 226, 117, 0.2)'
+                                  ? 'rgba(52, 211, 116, 0.16)'
                                   : e.passed
                                     ? 'transparent'
                                     : 'var(--pill-bg)',
@@ -354,13 +364,13 @@ export function DirectionSheet({
                                   : e.passed
                                     ? '0.5px solid transparent'
                                     : '0.5px solid var(--glass-rim-soft)',
-                                opacity: e.passed ? 0.38 : 1,
+                                opacity: e.passed ? 0.36 : 1,
                               }}
                             >
                               <span
                                 style={{
-                                  width: 7,
-                                  height: 7,
+                                  width: 6.5,
+                                  height: 6.5,
                                   borderRadius: 999,
                                   background: e.routeColor,
                                   flexShrink: 0,
@@ -381,7 +391,7 @@ export function DirectionSheet({
                 </div>
               </>
             ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 12, flexShrink: 0 }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10, flexShrink: 0 }}>
                 {branchChains.map(({ branch, remaining }, idx) => (
                   <div
                     key={`${branch.routeId}-${branch.dirIndex}-${idx}`}
@@ -391,18 +401,16 @@ export function DirectionSheet({
                       padding: 12,
                     }}
                   >
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 8 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <RouteBadge name={branch.routeName} color={branch.routeColor} size="md" />
-                        <div>
-                          <div style={{ fontSize: 14, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 5 }}>
-                            <ArrowRight size={12} weight="bold" style={{ color: 'var(--text-tertiary)' }} />
-                            <span>{branch.destination}</span>
-                          </div>
-                          {branch.viaShort && (
-                            <div style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>{branch.viaShort}</div>
-                          )}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+                      <RouteBadge name={branch.routeName} color={branch.routeColor} size="md" />
+                      <div>
+                        <div style={{ fontSize: 14, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 5 }}>
+                          <ArrowRight size={12} weight="bold" style={{ color: 'var(--text-tertiary)' }} />
+                          <span>{branch.destination}</span>
                         </div>
+                        {branch.viaShort && (
+                          <div style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>{branch.viaShort}</div>
+                        )}
                       </div>
                     </div>
                     <div style={{ fontSize: 12.5, lineHeight: 1.75, color: 'var(--text-secondary)', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '2px 4px' }}>

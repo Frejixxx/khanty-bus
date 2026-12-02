@@ -61,7 +61,7 @@ export function App() {
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', theme === 'dark' ? '#04060c' : '#e7eef9');
+    if (meta) meta.setAttribute('content', theme === 'dark' ? '#050811' : '#e7eef9');
     localStorage.setItem('hm_theme_v2', JSON.stringify(theme));
   }, [theme]);
 
@@ -93,7 +93,7 @@ export function App() {
         setRealCoords(coords);
         const distToCity = haversineMeters(coords.lat, coords.lon, HM_CENTER.lat, HM_CENTER.lon);
         if (distToCity > 35000) {
-          setGpsError('Вы вне Ханты-Мансийска — показана тестовая точка');
+          setGpsError('Вы не в Ханты-Мансийске — выберите район вручную');
           if (switchIfInside) setGpsMode('preset');
         } else {
           setGpsError(null);
@@ -103,8 +103,8 @@ export function App() {
       (err) => {
         setGpsError(
           err.code === 1
-            ? 'Нет доступа к GPS — выбрана тестовая точка'
-            : 'Не удалось определить GPS — выбрана тестовая точка'
+            ? 'Нет доступа к GPS — выберите район вручную'
+            : 'Не удалось определить GPS — выберите район вручную'
         );
       },
       { enableHighAccuracy: true, timeout: 7000, maximumAge: 30000 }
@@ -176,24 +176,35 @@ export function App() {
                 width: 34,
                 height: 34,
                 borderRadius: 11,
-                background: 'linear-gradient(145deg, rgba(70, 166, 255, 0.42), rgba(56, 226, 117, 0.24))',
-                border: '1px solid rgba(255, 255, 255, 0.24)',
-                boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.4)',
+                background: 'var(--pill-bg)',
+                border: '0.5px solid var(--glass-rim)',
+                boxShadow: 'var(--glass-tile-specular)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                color: '#fff',
+                color: 'var(--text-primary)',
                 flexShrink: 0,
               }}
             >
               <Bus size={18} weight="fill" />
             </div>
             <div style={{ minWidth: 0 }}>
-              <h1 style={{ margin: 0, fontSize: 20, fontWeight: 800, letterSpacing: '-0.025em', lineHeight: 1.15 }}>
+              <h1 style={{ margin: 0, fontSize: 19, fontWeight: 800, letterSpacing: '-0.025em', lineHeight: 1.15, whiteSpace: 'nowrap' }}>
                 {activeTab === 'nearby' ? 'Автобусы ХМ' : activeTab === 'stops' ? 'Остановки' : 'Маршруты'}
               </h1>
-              <div style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--text-secondary)', marginTop: 1 }}>
-                {activeDayType === 'weekday' ? 'Будни' : 'Выходные'} · расписание М ДЭП
+              <div
+                style={{
+                  fontSize: 11.5,
+                  fontWeight: 600,
+                  color: 'var(--text-secondary)',
+                  marginTop: 1,
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                }}
+              >
+                {activeDayType === 'weekday' ? 'Будни' : 'Выходные'}
+                {dayMode !== 'auto' ? ' (вручную)' : ' · офлайн'}
               </div>
             </div>
           </div>
@@ -214,7 +225,7 @@ export function App() {
                 fontSize: 12,
                 fontWeight: 600,
                 cursor: 'pointer',
-                maxWidth: 156,
+                maxWidth: 168,
               }}
             >
               {gpsMode === 'real' ? (
@@ -222,8 +233,8 @@ export function App() {
               ) : (
                 <MapPin size={12} weight="fill" style={{ color: 'var(--ios-blue)', flexShrink: 0 }} />
               )}
-              <span style={{ maxWidth: 74, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {gpsMode === 'real' ? 'GPS' : activePreset.label.split(' ')[0]}
+              <span style={{ maxWidth: 92, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {gpsMode === 'real' ? 'GPS' : activePreset.label}
               </span>
               <span className="tabular" style={{ color: customTime ? 'var(--ios-orange)' : 'var(--text-secondary)', flexShrink: 0 }}>
                 {formattedClock}
@@ -253,65 +264,37 @@ export function App() {
           </div>
         </div>
 
-        {/* Spring Liquid Segmented Controls */}
-        <div
-          style={{
-            marginTop: 9,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 8,
-          }}
-        >
-          <div className="ios-segmented">
-            {(
-              [
-                ['auto', 'Авто'],
-                ['weekday', 'Будни'],
-                ['weekend', 'Вых'],
-              ] as [DayMode, string][]
-            ).map(([val, label]) => {
-              const active = dayMode === val;
-              return (
-                <button
-                  key={val}
-                  type="button"
-                  className={active ? 'active' : ''}
-                  onClick={() => setDayMode(val)}
-                >
-                  {active && (
-                    <motion.span layoutId="day-seg" className="ios-seg-thumb" transition={SPRING_PILL} />
-                  )}
-                  {label}
-                </button>
-              );
-            })}
+        {/* Single Clean Route Filter Control (Nearby & Stops tabs) */}
+        {activeTab !== 'routes' && (
+          <div style={{ marginTop: 9 }}>
+            <div
+              className="ios-segmented"
+              style={{ width: '100%', display: 'grid', gridTemplateColumns: '1fr 1fr' }}
+            >
+              {(
+                [
+                  ['priority', '1 · 1А · 4 · 8'],
+                  ['all', 'Все маршруты'],
+                ] as [RouteScope, string][]
+              ).map(([val, label]) => {
+                const active = routeScope === val;
+                return (
+                  <button
+                    key={val}
+                    type="button"
+                    className={active ? 'active' : ''}
+                    onClick={() => setRouteScope(val)}
+                  >
+                    {active && (
+                      <motion.span layoutId="scope-seg" className="ios-seg-thumb" transition={SPRING_PILL} />
+                    )}
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
-
-          <div className="ios-segmented">
-            {(
-              [
-                ['priority', '1 · 1А · 4 · 8'],
-                ['all', 'Все'],
-              ] as [RouteScope, string][]
-            ).map(([val, label]) => {
-              const active = routeScope === val;
-              return (
-                <button
-                  key={val}
-                  type="button"
-                  className={active ? 'active' : ''}
-                  onClick={() => setRouteScope(val)}
-                >
-                  {active && (
-                    <motion.span layoutId="scope-seg" className="ios-seg-thumb" transition={SPRING_PILL} />
-                  )}
-                  {label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
+        )}
       </header>
 
       {/* Main Content */}
@@ -328,7 +311,7 @@ export function App() {
                 nowDate={effectiveNow}
                 dayMode={dayMode}
                 routeScope={routeScope}
-                contextLabel={gpsMode === 'real' ? 'Ближайшая по GPS' : `Точка: ${activePreset.label}`}
+                contextLabel={gpsMode === 'real' ? 'Ближайшая по GPS' : `Рядом · ${activePreset.label}`}
               />
             )}
 
@@ -440,30 +423,21 @@ export function App() {
         />
       )}
 
-      {/* Location & Time Simulator Drawer */}
+      {/* Location & Time Drawer */}
       {simOpen && (
         <SimulatorSheet
           gpsMode={gpsMode}
           activePresetId={activePreset.id}
-          realCoords={realCoords}
           gpsError={gpsError}
           customTime={customTime}
-          stops={DB.stops}
+          dayMode={dayMode}
+          nowDate={effectiveNow}
           onUseRealGps={() => requestRealGps(false)}
           onSelectPreset={(spot) => {
             setActivePreset(spot);
             setGpsMode('preset');
           }}
-          onSelectStopAsLocation={(stop) => {
-            setActivePreset({
-              id: stop.id,
-              label: stop.name,
-              subtitle: 'Выбранная остановка',
-              lat: stop.lat,
-              lon: stop.lon,
-            });
-            setGpsMode('preset');
-          }}
+          onChangeDayMode={setDayMode}
           onSetCustomTime={setCustomTime}
           onClose={() => setSimOpen(false)}
         />

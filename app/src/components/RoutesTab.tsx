@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import { ArrowRight, Bus, CaretLeft, CaretRight, Info } from '@phosphor-icons/react';
 import type { DayMode, RouteStopEntry, TransitRoute } from '../types/transit';
 import { formatCountdown, getNowServiceMinutes, resolveDayType, toServiceMinutes } from '../utils/scheduleEngine';
+import { formatRouteSubtitle, pluralizeStops } from '../utils/formatters';
 import { RouteBadge } from './RouteBadge';
 
 interface RoutesTabProps {
@@ -74,11 +75,11 @@ export function RoutesTab({ routes, nowDate, dayMode }: RoutesTabProps) {
             <RouteBadge name={selectedRoute.name} color={selectedRoute.color} size="lg" />
             <div>
               <div style={{ fontSize: 18, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6 }}>
-                <Bus size={16} weight="fill" style={{ color: 'var(--ios-blue)' }} />
+                <Bus size={16} weight="fill" style={{ color: 'var(--text-secondary)' }} />
                 <span>Маршрут №{selectedRoute.name}</span>
               </div>
               <div style={{ fontSize: 12.5, color: 'var(--text-secondary)', marginTop: 1 }}>
-                {activeDayType === 'weekday' ? 'Будни' : 'Выходные'} · {activeDir?.stops.length ?? 0} остановок
+                {activeDayType === 'weekday' ? 'Будни' : 'Выходные'} · {pluralizeStops(activeDir?.stops.length ?? 0)}
               </div>
             </div>
           </div>
@@ -86,8 +87,8 @@ export function RoutesTab({ routes, nowDate, dayMode }: RoutesTabProps) {
           {selectedRoute.notes.length > 0 && (
             <div
               style={{
-                background: 'rgba(255, 179, 56, 0.14)',
-                border: '0.5px solid rgba(255, 179, 56, 0.3)',
+                background: 'rgba(245, 166, 35, 0.12)',
+                border: '0.5px solid rgba(245, 166, 35, 0.28)',
                 borderRadius: 12,
                 padding: '8px 10px',
                 fontSize: 12,
@@ -116,13 +117,12 @@ export function RoutesTab({ routes, nowDate, dayMode }: RoutesTabProps) {
                       setExpandedStopKey(null);
                     }}
                     style={{
-                      whiteSpace: 'normal',
-                      lineHeight: 1.2,
                       padding: '6px 8px',
                       display: 'inline-flex',
                       alignItems: 'center',
                       justifyContent: 'center',
                       gap: 5,
+                      minWidth: 0,
                     }}
                   >
                     {isAct && (
@@ -133,7 +133,16 @@ export function RoutesTab({ routes, nowDate, dayMode }: RoutesTabProps) {
                       />
                     )}
                     <ArrowRight size={12} weight="bold" style={{ flexShrink: 0 }} />
-                    <span>{d.destination.replace('Районная поликлиника', 'Бер. зона')}</span>
+                    <span
+                      style={{
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                        minWidth: 0,
+                      }}
+                    >
+                      {d.destination}
+                    </span>
                   </button>
                 );
               })}
@@ -147,6 +156,7 @@ export function RoutesTab({ routes, nowDate, dayMode }: RoutesTabProps) {
             const expanded = expandedStopKey === key;
             const times = activeDayType === 'weekday' ? st.weekday : st.weekend;
             const nextTrip = st.isArrivalOnly ? null : getNextForStop(st);
+            const isSoon = Boolean(nextTrip && nextTrip.mins <= 10);
 
             return (
               <div key={key} style={{ borderTop: idx > 0 ? '0.5px solid var(--separator)' : 'none' }}>
@@ -173,8 +183,11 @@ export function RoutesTab({ routes, nowDate, dayMode }: RoutesTabProps) {
                         width: 22,
                         height: 22,
                         borderRadius: 999,
-                        background: st.isArrivalOnly ? 'var(--pill-bg)' : selectedRoute.color,
-                        color: st.isArrivalOnly ? 'var(--text-secondary)' : '#fff',
+                        background: isSoon ? 'rgba(52, 211, 116, 0.16)' : 'var(--pill-bg)',
+                        border: isSoon
+                          ? '1px solid var(--ios-green)'
+                          : '0.5px solid var(--glass-rim-soft)',
+                        color: isSoon ? 'var(--ios-green)' : 'var(--text-secondary)',
                         fontSize: 11,
                         fontWeight: 700,
                         display: 'inline-flex',
@@ -190,7 +203,7 @@ export function RoutesTab({ routes, nowDate, dayMode }: RoutesTabProps) {
                         {st.name}
                       </div>
                       {st.isArrivalOnly && (
-                        <div style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>Конечная (прибытие)</div>
+                        <div style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>Конечная</div>
                       )}
                     </div>
                   </div>
@@ -202,7 +215,7 @@ export function RoutesTab({ routes, nowDate, dayMode }: RoutesTabProps) {
                         style={{
                           fontSize: 13,
                           fontWeight: 700,
-                          color: nextTrip.mins <= 10 ? 'var(--ios-green)' : 'var(--text-primary)',
+                          color: isSoon ? 'var(--ios-green)' : 'var(--text-primary)',
                         }}
                       >
                         {nextTrip.time} · {formatCountdown(nextTrip.mins)}
@@ -247,7 +260,7 @@ export function RoutesTab({ routes, nowDate, dayMode }: RoutesTabProps) {
                             background: 'var(--glass-bg-tile)',
                             border: '0.5px solid var(--glass-rim-soft)',
                             color: passed ? 'var(--text-tertiary)' : 'var(--text-primary)',
-                            opacity: passed ? 0.5 : 1,
+                            opacity: passed ? 0.45 : 1,
                           }}
                         >
                           {t}
@@ -305,8 +318,17 @@ export function RoutesTab({ routes, nowDate, dayMode }: RoutesTabProps) {
                   <ArrowRight size={12} weight="bold" style={{ color: 'var(--text-tertiary)', flexShrink: 0 }} />
                   <span>{r.directions[0]?.destination}</span>
                 </div>
-                <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {r.directions.map((d) => d.stops.length).join(' + ')} ост. · {r.directions[0]?.name}
+                <div
+                  style={{
+                    fontSize: 12,
+                    color: 'var(--text-secondary)',
+                    marginTop: 2,
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {formatRouteSubtitle(r)}
                 </div>
               </div>
             </div>

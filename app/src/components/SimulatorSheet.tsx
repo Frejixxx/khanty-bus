@@ -1,6 +1,8 @@
 import { Drawer } from 'vaul';
+import { motion } from 'framer-motion';
 import { Clock, MapPin, NavigationArrow, X } from '@phosphor-icons/react';
-import type { StopCluster } from '../types/transit';
+import type { DayMode } from '../types/transit';
+import { resolveDayType } from '../utils/scheduleEngine';
 
 export interface SimSpot {
   id: string;
@@ -11,24 +13,26 @@ export interface SimSpot {
 }
 
 export const PRESET_SPOTS: SimSpot[] = [
-  { id: 'dorm', label: 'Учхоз (общага)', subtitle: 'Проверка «В город / На ОМК»', lat: 61.0312, lon: 69.0389 },
-  { id: 'trans', label: 'Трансагентство', subtitle: 'Проверка разделения сторон улицы', lat: 61.0041, lon: 69.0131 },
-  { id: 'polyclinic', label: 'Поликлиника', subtitle: 'Узел центральных маршрутов', lat: 61.0085, lon: 69.0301 },
-  { id: 'tennis', label: 'Теннисный центр', subtitle: 'Развилка 3 направлений', lat: 61.0147, lon: 69.0441 },
-  { id: 'liberty', label: 'Площадь Свободы', subtitle: 'Нижний город / Речпорт', lat: 60.9695, lon: 69.0516 },
-  { id: 'melior', label: 'Мелиораторов', subtitle: 'Петля 8 и выезд в центр', lat: 61.0100, lon: 69.0560 },
+  { id: 'dorm', label: 'Учхоз', subtitle: 'Северный район', lat: 61.0312, lon: 69.0389 },
+  { id: 'trans', label: 'Трансагентство', subtitle: 'Ул. Энгельса · центр', lat: 61.0041, lon: 69.0131 },
+  { id: 'polyclinic', label: 'Поликлиника', subtitle: 'Ул. Калинина', lat: 61.0085, lon: 69.0301 },
+  { id: 'tennis', label: 'Теннисный центр', subtitle: 'Ул. Студенческая', lat: 61.0147, lon: 69.0441 },
+  { id: 'liberty', label: 'Площадь Свободы', subtitle: 'Речпорт · нижний город', lat: 60.9695, lon: 69.0516 },
+  { id: 'melior', label: 'Мелиораторов', subtitle: 'Восточный район', lat: 61.0100, lon: 69.0560 },
 ];
+
+const SPRING_PILL = { type: 'spring' as const, stiffness: 420, damping: 32 };
 
 interface SimulatorSheetProps {
   gpsMode: 'real' | 'preset';
   activePresetId: string | null;
-  realCoords: { lat: number; lon: number } | null;
   gpsError: string | null;
   customTime: string | null;
-  stops: StopCluster[];
+  dayMode: DayMode;
+  nowDate: Date;
   onUseRealGps: () => void;
   onSelectPreset: (spot: SimSpot) => void;
-  onSelectStopAsLocation: (stop: StopCluster) => void;
+  onChangeDayMode: (mode: DayMode) => void;
   onSetCustomTime: (hhmm: string | null) => void;
   onClose: () => void;
 }
@@ -36,14 +40,18 @@ interface SimulatorSheetProps {
 export function SimulatorSheet({
   gpsMode,
   activePresetId,
-  realCoords,
   gpsError,
   customTime,
+  dayMode,
+  nowDate,
   onUseRealGps,
   onSelectPreset,
+  onChangeDayMode,
   onSetCustomTime,
   onClose,
 }: SimulatorSheetProps) {
+  const autoDayLabel = resolveDayType(nowDate, 'auto') === 'weekday' ? 'будни' : 'вых.';
+
   return (
     <Drawer.Root open={true} onOpenChange={(open) => { if (!open) onClose(); }}>
       <Drawer.Portal>
@@ -64,10 +72,10 @@ export function SimulatorSheet({
             }}
           >
             <Drawer.Title style={{ margin: 0, fontSize: 18, fontWeight: 700, color: 'var(--text-primary)' }}>
-              Местоположение и время
+              Место и время
             </Drawer.Title>
             <Drawer.Description className="sr-only">
-              Выбор GPS-геолокации, тестовой точки в Ханты-Мансийске и времени расписания
+              Выбор местоположения, расписания дня и времени отправления
             </Drawer.Description>
             <button
               type="button"
@@ -90,8 +98,8 @@ export function SimulatorSheet({
           </div>
 
           <div style={{ padding: '14px 16px calc(24px + env(safe-area-inset-bottom))', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 16 }}>
-            <div>
-              <div className="ios-section-title">Геолокация телефона</div>
+            <div style={{ flexShrink: 0 }}>
+              <div className="ios-section-title">Геолокация</div>
               <button
                 type="button"
                 onClick={() => {
@@ -101,7 +109,8 @@ export function SimulatorSheet({
                 className="glass-tile"
                 style={{
                   width: '100%',
-                  border: gpsMode === 'real' ? '1.5px solid var(--ios-blue)' : '0.5px solid var(--glass-rim-soft)',
+                  background: gpsMode === 'real' ? 'rgba(77, 166, 255, 0.14)' : 'var(--glass-bg-tile)',
+                  border: gpsMode === 'real' ? '1px solid var(--ios-blue)' : '0.5px solid var(--glass-rim-soft)',
                   borderRadius: 16,
                   padding: 12,
                   display: 'flex',
@@ -112,28 +121,30 @@ export function SimulatorSheet({
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <NavigationArrow size={18} weight="fill" style={{ color: 'var(--ios-blue)' }} />
+                  <NavigationArrow size={17} weight="fill" style={{ color: 'var(--ios-blue)', flexShrink: 0 }} />
                   <div>
                     <div style={{ fontSize: 14.5, fontWeight: 700, color: 'var(--text-primary)' }}>
-                      Определить по GPS телефона
+                      Определять по GPS
                     </div>
                     <div style={{ fontSize: 12, color: gpsError ? 'var(--ios-orange)' : 'var(--text-secondary)' }}>
                       {gpsError
                         ? gpsError
-                        : realCoords
-                          ? `${realCoords.lat.toFixed(4)}, ${realCoords.lon.toFixed(4)}`
-                          : 'Автопоиск ближайшей остановки'}
+                        : gpsMode === 'real'
+                          ? 'Геолокация активна'
+                          : 'Ближайшая остановка автоматически'}
                     </div>
                   </div>
                 </div>
                 {gpsMode === 'real' && (
-                  <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--ios-blue)' }}>Активно</span>
+                  <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--ios-blue)', flexShrink: 0 }}>
+                    Активно
+                  </span>
                 )}
               </button>
             </div>
 
-            <div>
-              <div className="ios-section-title">Или выбрать точку вручную (для теста / плана)</div>
+            <div style={{ flexShrink: 0 }}>
+              <div className="ios-section-title">Выбрать район вручную</div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
                 {PRESET_SPOTS.map((spot) => {
                   const active = gpsMode === 'preset' && activePresetId === spot.id;
@@ -147,7 +158,8 @@ export function SimulatorSheet({
                       }}
                       className="glass-tile"
                       style={{
-                        border: active ? '1.5px solid var(--ios-blue)' : '0.5px solid var(--glass-rim-soft)',
+                        background: active ? 'rgba(77, 166, 255, 0.14)' : 'var(--glass-bg-tile)',
+                        border: active ? '1px solid var(--ios-blue)' : '0.5px solid var(--glass-rim-soft)',
                         borderRadius: 15,
                         padding: 10,
                         textAlign: 'left',
@@ -155,10 +167,10 @@ export function SimulatorSheet({
                       }}
                     >
                       <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 13.5, fontWeight: 700, color: active ? 'var(--ios-blue)' : 'var(--text-primary)' }}>
-                        <MapPin size={13} weight="fill" />
+                        <MapPin size={13} weight="fill" style={{ flexShrink: 0 }} />
                         <span>{spot.label}</span>
                       </div>
-                      <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 3, lineHeight: 1.25 }}>
+                      <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', marginTop: 3, lineHeight: 1.25 }}>
                         {spot.subtitle}
                       </div>
                     </button>
@@ -167,15 +179,46 @@ export function SimulatorSheet({
               </div>
             </div>
 
-            <div>
-              <div className="ios-section-title">Время проверки расписания</div>
+            <div style={{ flexShrink: 0 }}>
+              <div className="ios-section-title">Расписание дня</div>
+              <div
+                className="ios-segmented"
+                style={{ width: '100%', display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)' }}
+              >
+                {(
+                  [
+                    ['auto', `Авто (${autoDayLabel})`],
+                    ['weekday', 'Будни'],
+                    ['weekend', 'Выходные'],
+                  ] as [DayMode, string][]
+                ).map(([val, label]) => {
+                  const active = dayMode === val;
+                  return (
+                    <button
+                      key={val}
+                      type="button"
+                      className={active ? 'active' : ''}
+                      onClick={() => onChangeDayMode(val)}
+                    >
+                      {active && (
+                        <motion.span layoutId="sim-day-seg" className="ios-seg-thumb" transition={SPRING_PILL} />
+                      )}
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div style={{ flexShrink: 0 }}>
+              <div className="ios-section-title">Посмотреть на другое время</div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7, alignItems: 'center' }}>
                 {[
-                  { label: 'Реальное время', val: null },
-                  { label: '06:50', val: '06:50' },
-                  { label: '13:15', val: '13:15' },
-                  { label: '19:35', val: '19:35' },
-                  { label: '23:50', val: '23:50' },
+                  { label: 'Сейчас', val: null },
+                  { label: '07:00', val: '07:00' },
+                  { label: '13:00', val: '13:00' },
+                  { label: '19:00', val: '19:00' },
+                  { label: '22:30', val: '22:30' },
                 ].map((t) => {
                   const active = customTime === t.val;
                   return (
