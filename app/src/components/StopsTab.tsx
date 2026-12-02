@@ -1,5 +1,4 @@
-import { useMemo, useState } from 'react';
-import { motion } from 'framer-motion';
+import { memo, useMemo, useState } from 'react';
 import { Bus, CaretRight, MagnifyingGlass, PushPin, X } from '@phosphor-icons/react';
 import type { DayMode, RouteScope, StopCluster, StopDirectionGroup } from '../types/transit';
 import {
@@ -27,11 +26,10 @@ interface StopsTabProps {
   onSelectDirection: (stop: StopCluster, dg: StopDirectionGroup) => void;
 }
 
-const SPRING_TAP = { type: 'spring' as const, stiffness: 460, damping: 30 };
 const PAGE_INITIAL = 5;
 const PAGE_STEP = 10;
 
-export function StopsTab({
+export const StopsTab = memo(function StopsTab({
   stops,
   pinnedIds,
   coords,
@@ -49,30 +47,38 @@ export function StopsTab({
     setVisibleCount(PAGE_INITIAL);
   };
 
-  const enriched = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return stops
-      .map((s) => {
-        const dist = coords ? haversineMeters(coords.lat, coords.lon, s.lat, s.lon) : null;
-        const routeSet = new Map<string, { id: string; name: string; color: string; priority: boolean }>();
-        for (const dg of s.directionGroups) {
-          for (const b of dg.branches) {
-            if (!routeSet.has(b.routeId)) {
-              routeSet.set(b.routeId, {
-                id: b.routeId,
-                name: b.routeName,
-                color: b.routeColor,
-                priority: b.priority,
-              });
-            }
+  const stopsWithRoutes = useMemo(() => {
+    return stops.map((s) => {
+      const routeSet = new Map<string, { id: string; name: string; color: string; priority: boolean }>();
+      for (const dg of s.directionGroups) {
+        for (const b of dg.branches) {
+          if (!routeSet.has(b.routeId)) {
+            routeSet.set(b.routeId, {
+              id: b.routeId,
+              name: b.routeName,
+              color: b.routeColor,
+              priority: b.priority,
+            });
           }
         }
-        const routes = [...routeSet.values()];
-        return { stop: s, dist, routes };
-      })
-      .filter(({ stop, routes }) => {
+      }
+      return { stop: s, lowerName: s.name.toLowerCase(), routes: [...routeSet.values()] };
+    });
+  }, [stops]);
+
+  const stopsWithDist = useMemo(() => {
+    return stopsWithRoutes.map((item) => ({
+      ...item,
+      dist: coords ? haversineMeters(coords.lat, coords.lon, item.stop.lat, item.stop.lon) : null,
+    }));
+  }, [stopsWithRoutes, coords]);
+
+  const enriched = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return stopsWithDist
+      .filter(({ lowerName, routes }) => {
         if (!q) return true;
-        if (stop.name.toLowerCase().includes(q)) return true;
+        if (lowerName.includes(q)) return true;
         return routes.some((r) => r.name.toLowerCase() === q || r.name.toLowerCase().includes(q));
       })
       .sort((a, b) => {
@@ -82,7 +88,7 @@ export function StopsTab({
         if (a.dist !== null && b.dist !== null) return a.dist - b.dist;
         return a.stop.name.localeCompare(b.stop.name, 'ru');
       });
-  }, [stops, coords, query, pinnedIds]);
+  }, [stopsWithDist, query, pinnedIds]);
 
   const hasQuery = query.trim().length > 0;
   const limit = hasQuery ? Math.max(15, visibleCount) : visibleCount;
@@ -225,10 +231,8 @@ export function StopsTab({
                     </div>
                   </div>
 
-                  <motion.button
+                  <button
                     type="button"
-                    whileTap={{ scale: 0.88 }}
-                    transition={SPRING_TAP}
                     onClick={() => onTogglePin(stop.id)}
                     className="glass-pill"
                     aria-label={isPinned ? 'Убрать из закреплённых' : 'Закрепить'}
@@ -249,7 +253,7 @@ export function StopsTab({
                       weight={isPinned ? 'fill' : 'regular'}
                       style={{ transform: isPinned ? 'rotate(0deg)' : 'rotate(35deg)', transition: 'transform 0.18s ease' }}
                     />
-                  </motion.button>
+                  </button>
                 </div>
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -259,11 +263,9 @@ export function StopsTab({
                     const distinctNext = getDistinctNextStop(stop, dg, first?.nextStops);
 
                     return (
-                      <motion.button
+                      <button
                         key={dg.id}
                         type="button"
-                        whileTap={{ scale: 0.97 }}
-                        transition={SPRING_TAP}
                         onClick={() => onSelectDirection(stop, dg)}
                         className="glass-tile"
                         style={{
@@ -329,7 +331,7 @@ export function StopsTab({
                           )}
                           <CaretRight size={13} weight="bold" style={{ color: 'var(--text-tertiary)' }} />
                         </div>
-                      </motion.button>
+                      </button>
                     );
                   })}
                 </div>
@@ -342,10 +344,8 @@ export function StopsTab({
       {(remaining > 0 || (shown.length > PAGE_INITIAL && !hasQuery)) && (
         <div style={{ display: 'flex', gap: 8 }}>
           {remaining > 0 && (
-            <motion.button
+            <button
               type="button"
-              whileTap={{ scale: 0.98 }}
-              transition={SPRING_TAP}
               onClick={() => setVisibleCount((c) => c + PAGE_STEP)}
               className="glass-tile"
               style={{
@@ -360,14 +360,12 @@ export function StopsTab({
               }}
             >
               Показать ещё {Math.min(PAGE_STEP, remaining)}
-            </motion.button>
+            </button>
           )}
 
           {shown.length > PAGE_INITIAL && !hasQuery && (
-            <motion.button
+            <button
               type="button"
-              whileTap={{ scale: 0.97 }}
-              transition={SPRING_TAP}
               onClick={() => setVisibleCount(PAGE_INITIAL)}
               className="glass-tile"
               style={{
@@ -381,10 +379,10 @@ export function StopsTab({
               }}
             >
               Свернуть
-            </motion.button>
+            </button>
           )}
         </div>
       )}
     </div>
   );
-}
+});

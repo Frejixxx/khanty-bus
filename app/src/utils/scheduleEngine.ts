@@ -30,15 +30,21 @@ export function resolveDayType(date: Date, mode: DayMode): 'weekday' | 'weekend'
   return isWeekendOrHoliday(date) ? 'weekend' : 'weekday';
 }
 
+const svcMinutesCache = new Map<string, number>();
+
 /**
  * Convert "HH:MM" into service-day minutes (00:00..03:59 belong to end of service day: 24:00..27:59).
  */
 export function toServiceMinutes(hhmm: string): number {
-  const [hStr, mStr] = hhmm.split(':');
-  let h = Number(hStr);
-  const m = Number(mStr);
+  const cached = svcMinutesCache.get(hhmm);
+  if (cached !== undefined) return cached;
+  const colon = hhmm.indexOf(':');
+  let h = Number(hhmm.slice(0, colon));
+  const m = Number(hhmm.slice(colon + 1));
   if (h < 4) h += 24;
-  return h * 60 + m;
+  const res = h * 60 + m;
+  svcMinutesCache.set(hhmm, res);
+  return res;
 }
 
 export function getNowServiceMinutes(date: Date): number {

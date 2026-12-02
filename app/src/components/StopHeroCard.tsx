@@ -1,4 +1,4 @@
-import { motion } from 'framer-motion';
+import { memo } from 'react';
 import { Bus, CaretRight, PushPin } from '@phosphor-icons/react';
 import type { DayMode, RouteScope, StopCluster, StopDirectionGroup } from '../types/transit';
 import {
@@ -26,15 +26,13 @@ interface StopHeroCardProps {
   contextLabel?: string;
 }
 
-const SPRING_TAP = { type: 'spring' as const, stiffness: 460, damping: 30 };
-
 function shortViaName(viaShort: string): string {
   if (viaShort === 'через Объездную') return 'Объездная';
   if (viaShort === 'через Гагарина') return 'Гагарина';
   return viaShort;
 }
 
-export function StopHeroCard({
+export const StopHeroCard = memo(function StopHeroCard({
   stop,
   distanceMeters,
   isPinned,
@@ -97,10 +95,8 @@ export function StopHeroCard({
           </div>
         </div>
 
-        <motion.button
+        <button
           type="button"
-          whileTap={{ scale: 0.9 }}
-          transition={SPRING_TAP}
           onClick={() => onTogglePin(stop.id)}
           aria-label={isPinned ? 'Убрать из закреплённых' : 'Закрепить остановку'}
           className="glass-pill"
@@ -121,7 +117,7 @@ export function StopHeroCard({
             weight={isPinned ? 'fill' : 'regular'}
             style={{ transform: isPinned ? 'rotate(0deg)' : 'rotate(35deg)', transition: 'transform 0.18s ease' }}
           />
-        </motion.button>
+        </button>
       </div>
 
       <div
@@ -148,11 +144,9 @@ export function StopHeroCard({
           const viaClean = first && !first.isTomorrow && first.viaShort ? shortViaName(first.viaShort) : '';
 
           return (
-            <motion.button
+            <button
               key={dg.id}
               type="button"
-              whileTap={{ scale: 0.965 }}
-              transition={SPRING_TAP}
               onClick={() => onSelectDirection(stop, dg)}
               className="glass-tile"
               style={{
@@ -270,15 +264,15 @@ export function StopHeroCard({
               ) : (
                 <div style={{ fontSize: 12, color: 'var(--text-tertiary)' }}>Нет рейсов</div>
               )}
-            </motion.button>
+            </button>
           );
         })}
       </div>
     </section>
   );
-}
+});
 
-export function CompactStopCard({
+export const CompactStopCard = memo(function CompactStopCard({
   stop,
   distanceMeters,
   isPinned,
@@ -305,10 +299,8 @@ export function CompactStopCard({
           )}
         </div>
 
-        <motion.button
+        <button
           type="button"
-          whileTap={{ scale: 0.88 }}
-          transition={SPRING_TAP}
           onClick={() => onTogglePin(stop.id)}
           aria-label={isPinned ? 'Убрать из закреплённых' : 'Закрепить'}
           style={{
@@ -326,7 +318,7 @@ export function CompactStopCard({
             weight={isPinned ? 'fill' : 'regular'}
             style={{ transform: isPinned ? 'rotate(0deg)' : 'rotate(35deg)' }}
           />
-        </motion.button>
+        </button>
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -336,11 +328,9 @@ export function CompactStopCard({
           const distinctNext = getDistinctNextStop(stop, dg, first?.nextStops);
 
           return (
-            <motion.button
+            <button
               key={dg.id}
               type="button"
-              whileTap={{ scale: 0.97 }}
-              transition={SPRING_TAP}
               onClick={() => onSelectDirection(stop, dg)}
               className="glass-tile"
               style={{
@@ -396,10 +386,10 @@ export function CompactStopCard({
                 )}
                 <CaretRight size={13} weight="bold" style={{ color: 'var(--text-tertiary)' }} />
               </div>
-            </motion.button>
+            </button>
           );
         })}
       </div>
     </section>
   );
-}
+});

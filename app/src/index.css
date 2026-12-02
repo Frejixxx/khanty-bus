@@ -3,12 +3,12 @@
   --font-num: 'Inter Variable', 'Onest Variable', -apple-system, sans-serif;
 
   --bg: #050811;
-  --glass-bg-card: linear-gradient(155deg, rgba(255, 255, 255, 0.11) 0%, rgba(255, 255, 255, 0.04) 55%, rgba(255, 255, 255, 0.065) 100%);
+  --glass-bg-card: linear-gradient(155deg, rgba(32, 42, 66, 0.46) 0%, rgba(14, 19, 32, 0.34) 55%, rgba(22, 30, 48, 0.4) 100%);
   --glass-bg-tile: rgba(255, 255, 255, 0.055);
-  --glass-bg-bar: linear-gradient(180deg, rgba(18, 24, 38, 0.78) 0%, rgba(10, 14, 24, 0.68) 100%);
-  --glass-bg-pill: linear-gradient(165deg, rgba(255, 255, 255, 0.15) 0%, rgba(255, 255, 255, 0.06) 100%);
-  --glass-bg-tabbar: rgba(20, 26, 40, 0.68);
-  --glass-bg-sheet: rgba(15, 20, 32, 0.78);
+  --glass-bg-bar: linear-gradient(180deg, rgba(18, 24, 38, 0.84) 0%, rgba(10, 14, 24, 0.76) 100%);
+  --glass-bg-pill: linear-gradient(165deg, rgba(50, 62, 92, 0.48) 0%, rgba(24, 32, 50, 0.38) 100%);
+  --glass-bg-tabbar: rgba(20, 26, 40, 0.78);
+  --glass-bg-sheet: rgba(15, 20, 32, 0.94);
 
   --glass-rim: rgba(255, 255, 255, 0.15);
   --glass-rim-soft: rgba(255, 255, 255, 0.07);
@@ -130,70 +130,52 @@ input {
 .ambient-orb {
   position: absolute;
   border-radius: 50%;
-  filter: blur(60px);
-  will-change: transform;
+  pointer-events: none;
 }
 
 .ambient-orb-1 {
-  width: 300px;
-  height: 300px;
-  top: -70px;
-  left: -60px;
-  background: radial-gradient(circle, rgba(38, 128, 255, 0.44) 0%, rgba(38, 128, 255, 0) 70%);
-  animation: orbDrift1 16s ease-in-out infinite alternate;
+  width: 420px;
+  height: 420px;
+  top: -130px;
+  left: -120px;
+  background: radial-gradient(circle, rgba(38, 128, 255, 0.34) 0%, rgba(38, 128, 255, 0.14) 36%, rgba(38, 128, 255, 0) 70%);
 }
 
 .ambient-orb-2 {
-  width: 270px;
-  height: 270px;
-  top: 130px;
-  right: -75px;
-  background: radial-gradient(circle, rgba(28, 198, 152, 0.28) 0%, rgba(28, 198, 152, 0) 72%);
-  animation: orbDrift2 19s ease-in-out infinite alternate;
+  width: 390px;
+  height: 390px;
+  top: 70px;
+  right: -135px;
+  background: radial-gradient(circle, rgba(28, 198, 152, 0.22) 0%, rgba(28, 198, 152, 0.09) 38%, rgba(28, 198, 152, 0) 72%);
 }
 
 .ambient-orb-3 {
-  width: 310px;
-  height: 310px;
-  bottom: 130px;
-  left: -85px;
-  background: radial-gradient(circle, rgba(108, 92, 255, 0.34) 0%, rgba(108, 92, 255, 0) 72%);
-  animation: orbDrift3 22s ease-in-out infinite alternate;
+  width: 430px;
+  height: 430px;
+  bottom: 70px;
+  left: -145px;
+  background: radial-gradient(circle, rgba(108, 92, 255, 0.26) 0%, rgba(108, 92, 255, 0.1) 38%, rgba(108, 92, 255, 0) 72%);
 }
 
 .ambient-orb-4 {
-  width: 260px;
-  height: 230px;
-  bottom: -55px;
-  right: -45px;
-  background: radial-gradient(circle, rgba(72, 132, 232, 0.24) 0%, rgba(72, 132, 232, 0) 70%);
-  animation: orbDrift2 20s ease-in-out infinite alternate-reverse;
+  width: 380px;
+  height: 340px;
+  bottom: -115px;
+  right: -105px;
+  background: radial-gradient(circle, rgba(72, 132, 232, 0.2) 0%, rgba(72, 132, 232, 0.07) 38%, rgba(72, 132, 232, 0) 70%);
 }
 
 :root[data-theme='light'] .ambient-orb-1 {
-  background: radial-gradient(circle, rgba(40, 140, 255, 0.34) 0%, rgba(40, 140, 255, 0) 70%);
+  background: radial-gradient(circle, rgba(40, 140, 255, 0.28) 0%, rgba(40, 140, 255, 0.11) 38%, rgba(40, 140, 255, 0) 70%);
 }
 :root[data-theme='light'] .ambient-orb-2 {
-  background: radial-gradient(circle, rgba(28, 196, 148, 0.24) 0%, rgba(28, 196, 148, 0) 72%);
+  background: radial-gradient(circle, rgba(28, 196, 148, 0.2) 0%, rgba(28, 196, 148, 0.07) 38%, rgba(28, 196, 148, 0) 72%);
 }
 :root[data-theme='light'] .ambient-orb-3 {
-  background: radial-gradient(circle, rgba(124, 95, 255, 0.22) 0%, rgba(124, 95, 255, 0) 72%);
+  background: radial-gradient(circle, rgba(124, 95, 255, 0.18) 0%, rgba(124, 95, 255, 0.06) 38%, rgba(124, 95, 255, 0) 72%);
 }
 :root[data-theme='light'] .ambient-orb-4 {
-  background: radial-gradient(circle, rgba(72, 132, 232, 0.2) 0%, rgba(72, 132, 232, 0) 70%);
-}
-
-@keyframes orbDrift1 {
-  from { transform: translate(0, 0) scale(1); }
-  to { transform: translate(35px, 28px) scale(1.12); }
-}
-@keyframes orbDrift2 {
-  from { transform: translate(0, 0) scale(1); }
-  to { transform: translate(-28px, 42px) scale(1.08); }
-}
-@keyframes orbDrift3 {
-  from { transform: translate(0, 0) scale(1); }
-  to { transform: translate(42px, -34px) scale(1.1); }
+  background: radial-gradient(circle, rgba(72, 132, 232, 0.16) 0%, rgba(72, 132, 232, 0.05) 38%, rgba(72, 132, 232, 0) 70%);
 }
 
 @media (min-width: 520px) {
@@ -221,11 +203,12 @@ input {
   top: 0;
   z-index: 30;
   background: var(--glass-bg-bar);
-  backdrop-filter: saturate(200%) blur(28px);
-  -webkit-backdrop-filter: saturate(200%) blur(28px);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
   border-bottom: 0.5px solid var(--glass-rim-soft);
   box-shadow: inset 0 -0.5px 0 rgba(255, 255, 255, 0.06);
   padding: calc(12px + env(safe-area-inset-top)) 16px 11px;
+  transform: translateZ(0);
 }
 
 .ios-main {
@@ -271,8 +254,9 @@ input {
   background: var(--glass-bg-tabbar);
   border: 1px solid var(--glass-rim);
   box-shadow: var(--glass-specular), 0 18px 44px rgba(0, 0, 0, 0.48);
-  backdrop-filter: url(#ios-liquid-pill) saturate(210%) blur(22px);
-  -webkit-backdrop-filter: saturate(210%) blur(26px);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  transform: translateZ(0);
 }
 
 .ios-tab-btn {
@@ -311,11 +295,10 @@ input {
 .ios-card {
   position: relative;
   background: var(--glass-bg-card);
-  backdrop-filter: url(#ios-liquid-card) saturate(185%) blur(24px);
-  -webkit-backdrop-filter: saturate(185%) blur(28px);
   border-radius: 24px;
   border: 1px solid var(--glass-rim);
   box-shadow: var(--glass-specular), var(--card-shadow);
+  contain: layout style;
 }
 
 .glass-tile {
@@ -324,11 +307,12 @@ input {
   border: 0.5px solid var(--glass-rim-soft);
   box-shadow: var(--glass-tile-specular);
   border-radius: 16px;
-  transition: background-color 0.15s ease, border-color 0.15s ease;
+  transition: background-color 0.14s ease, transform 0.12s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .glass-tile:active {
   background: rgba(255, 255, 255, 0.09);
+  transform: scale(0.975);
 }
 
 :root[data-theme='light'] .glass-tile:active {
@@ -339,8 +323,11 @@ input {
   background: var(--glass-bg-pill);
   border: 0.5px solid var(--glass-rim);
   box-shadow: var(--glass-tile-specular), 0 4px 12px rgba(0, 0, 0, 0.16);
-  backdrop-filter: saturate(180%) blur(18px);
-  -webkit-backdrop-filter: saturate(180%) blur(18px);
+  transition: transform 0.12s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.glass-pill:active {
+  transform: scale(0.92);
 }
 
 .ios-segmented {
@@ -396,9 +383,7 @@ input {
   position: fixed;
   inset: 0;
   z-index: 60;
-  background: rgba(2, 5, 12, 0.52);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  background: rgba(2, 5, 12, 0.68);
 }
 
 .vaul-content {
@@ -412,8 +397,6 @@ input {
   max-height: 90dvh;
   z-index: 70;
   background: var(--glass-bg-sheet);
-  backdrop-filter: saturate(210%) blur(44px);
-  -webkit-backdrop-filter: saturate(210%) blur(44px);
   border-top-left-radius: 30px;
   border-top-right-radius: 30px;
   border-top: 1px solid rgba(255, 255, 255, 0.22);
@@ -422,6 +405,7 @@ input {
   flex-direction: column;
   outline: none;
   overflow: hidden;
+  will-change: transform;
 }
 
 :root[data-theme='light'] .vaul-content {
