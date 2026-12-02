@@ -1,0 +1,17 @@
+# Dependencies & build output
+node_modules/
+app/node_modules/
+app/dist/
+*.tsbuildinfo
+*.local
+
+# Python cache
+__pycache__/
+*.pyc
+.venv/
+
+# OS & IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
