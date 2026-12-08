@@ -213,17 +213,11 @@ public class BusWidgetProvider extends AppWidgetProvider {
             serviceCal.add(Calendar.DAY_OF_YEAR, -1);
         }
         boolean isWeekday = resolveIsWeekday(serviceCal, dayMode);
-        String dayLabel = isWeekday ? "Будни" : "Выходные";
-        String clockNow = String.format(
-                Locale.US,
-                "%02d:%02d",
-                now.get(Calendar.HOUR_OF_DAY),
-                now.get(Calendar.MINUTE)
-        );
+        String dayLabel = isWeekday ? "Будни" : "Вых";
         String posLabel = cycle.size() > 1 ? " · " + (idx + 1) + "/" + cycle.size() : "";
 
         views.setTextViewText(R.id.widget_stop_name, stop.name);
-        views.setTextViewText(R.id.widget_subtitle, dayLabel + posLabel + " · " + clockNow);
+        views.setTextViewText(R.id.widget_subtitle, dayLabel + posLabel);
 
         boolean showCycleBtns = cycle.size() > 1;
         views.setViewVisibility(R.id.widget_btn_prev, showCycleBtns ? View.VISIBLE : View.GONE);
@@ -344,21 +338,14 @@ public class BusWidgetProvider extends AppWidgetProvider {
         UpcomingItem first = upcoming.isEmpty() ? null : upcoming.get(0);
         UpcomingItem second = upcoming.size() > 1 ? upcoming.get(1) : null;
 
-        String distinct = getDistinctNextStop(stop, dg, first != null ? first.nextStops : null);
-        if (distinct != null && !distinct.isEmpty()) {
-            views.setViewVisibility(hintId, View.VISIBLE);
-            views.setTextViewText(hintId, distinct);
-        } else {
-            views.setViewVisibility(hintId, View.GONE);
-        }
-
         if (first == null) {
+            views.setViewVisibility(hintId, View.GONE);
             views.setViewVisibility(badgeWrapId, View.GONE);
             views.setViewVisibility(chronoId, View.GONE);
             views.setViewVisibility(countdownId, View.VISIBLE);
+            views.setViewVisibility(timesId, View.GONE);
             views.setTextColor(countdownId, Color.parseColor("#8D9EBC"));
             views.setTextViewText(countdownId, "Нет рейсов");
-            views.setTextViewText(timesId, "");
             return -1;
         }
 
@@ -371,6 +358,7 @@ public class BusWidgetProvider extends AppWidgetProvider {
         int muted = Color.parseColor("#9EB0CE");
 
         long diffMs = first.depEpochMs - nowMs;
+        boolean showFirstClockInHeader = false;
         if (!first.isTomorrow && diffMs > 10_000L && first.minutesAway <= 59) {
             long baseElapsed = SystemClock.elapsedRealtime() + diffMs;
             views.setViewVisibility(countdownId, View.GONE);
@@ -378,6 +366,7 @@ public class BusWidgetProvider extends AppWidgetProvider {
             views.setChronometerCountDown(chronoId, true);
             views.setChronometer(chronoId, baseElapsed, null, true);
             views.setTextColor(chronoId, first.minutesAway <= 10 ? green : white);
+            showFirstClockInHeader = true;
         } else {
             views.setViewVisibility(chronoId, View.GONE);
             views.setViewVisibility(countdownId, View.VISIBLE);
@@ -387,22 +376,26 @@ public class BusWidgetProvider extends AppWidgetProvider {
             } else if (diffMs <= 60_000L) {
                 views.setTextColor(countdownId, green);
                 views.setTextViewText(countdownId, "Сейчас");
+                showFirstClockInHeader = true;
             } else {
                 views.setTextColor(countdownId, white);
                 views.setTextViewText(countdownId, first.time);
             }
         }
 
-        StringBuilder sub = new StringBuilder();
-        if (!first.isTomorrow) {
-            sub.append(first.time);
-            if (second != null && !second.isTomorrow) {
-                sub.append(" · ").append(second.routeName).append(" ").append(second.time);
-            }
+        if (showFirstClockInHeader) {
+            views.setViewVisibility(hintId, View.VISIBLE);
+            views.setTextViewText(hintId, first.time);
         } else {
-            sub.append("рейсы на сегодня ушли");
+            views.setViewVisibility(hintId, View.GONE);
         }
-        views.setTextViewText(timesId, sub.toString());
+
+        if (!first.isTomorrow && second != null && !second.isTomorrow) {
+            views.setViewVisibility(timesId, View.VISIBLE);
+            views.setTextViewText(timesId, "· " + second.routeName + " " + second.time);
+        } else {
+            views.setViewVisibility(timesId, View.GONE);
+        }
 
         return first.depEpochMs;
     }
