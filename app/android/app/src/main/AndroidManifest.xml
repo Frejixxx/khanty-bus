@@ -33,6 +33,22 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths"></meta-data>
         </provider>
+
+        <receiver
+            android:name=".BusWidgetProvider"
+            android:label="@string/widget_name"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="ru.khanty.bus.WIDGET_PREV" />
+                <action android:name="ru.khanty.bus.WIDGET_NEXT" />
+                <action android:name="ru.khanty.bus.WIDGET_REFRESH" />
+                <action android:name="ru.khanty.bus.WIDGET_ALARM" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_bus_info" />
+        </receiver>
     </application>
 
     <!-- Permissions -->

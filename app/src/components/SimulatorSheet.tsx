@@ -1,7 +1,7 @@
 import { Drawer } from 'vaul';
 import { motion } from 'framer-motion';
 import { Clock, MapPin, NavigationArrow, X } from '@phosphor-icons/react';
-import type { DayMode } from '../types/transit';
+import type { DayMode, TransitRoute } from '../types/transit';
 import { resolveDayType } from '../utils/scheduleEngine';
 
 export interface SimSpot {
@@ -22,6 +22,13 @@ export const PRESET_SPOTS: SimSpot[] = [
 ];
 
 const SPRING_PILL = { type: 'spring' as const, stiffness: 420, damping: 32 };
+const DEFAULT_MY_ROUTES = ['1', '1a', '4', '8'];
+
+function formatRuDate(isoDate: string): string {
+  const parts = isoDate.split('-');
+  if (parts.length !== 3) return isoDate;
+  return `${parts[2]}.${parts[1]}.${parts[0]}`;
+}
 
 interface SimulatorSheetProps {
   gpsMode: 'real' | 'preset';
@@ -30,10 +37,15 @@ interface SimulatorSheetProps {
   customTime: string | null;
   dayMode: DayMode;
   nowDate: Date;
+  routes: TransitRoute[];
+  myRouteIds: string[];
+  generatedAt: string;
   onUseRealGps: () => void;
   onSelectPreset: (spot: SimSpot) => void;
   onChangeDayMode: (mode: DayMode) => void;
   onSetCustomTime: (hhmm: string | null) => void;
+  onToggleMyRoute: (routeId: string) => void;
+  onResetMyRoutes: () => void;
   onClose: () => void;
 }
 
@@ -44,13 +56,21 @@ export function SimulatorSheet({
   customTime,
   dayMode,
   nowDate,
+  routes,
+  myRouteIds,
+  generatedAt,
   onUseRealGps,
   onSelectPreset,
   onChangeDayMode,
   onSetCustomTime,
+  onToggleMyRoute,
+  onResetMyRoutes,
   onClose,
 }: SimulatorSheetProps) {
   const autoDayLabel = resolveDayType(nowDate, 'auto') === 'weekday' ? 'будни' : 'вых.';
+  const isDefaultMyRoutes =
+    myRouteIds.length === DEFAULT_MY_ROUTES.length &&
+    DEFAULT_MY_ROUTES.every((id) => myRouteIds.includes(id));
 
   return (
     <Drawer.Root open={true} onOpenChange={(open) => { if (!open) onClose(); }}>
@@ -75,7 +95,7 @@ export function SimulatorSheet({
               Место и время
             </Drawer.Title>
             <Drawer.Description className="sr-only">
-              Выбор местоположения, расписания дня и времени отправления
+              Выбор местоположения, расписания дня, времени отправления и избранных маршрутов
             </Drawer.Description>
             <button
               type="button"
@@ -180,6 +200,66 @@ export function SimulatorSheet({
             </div>
 
             <div style={{ flexShrink: 0 }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+                <div className="ios-section-title" style={{ margin: '0 8px' }}>Мои маршруты</div>
+                {!isDefaultMyRoutes && (
+                  <button
+                    type="button"
+                    onClick={onResetMyRoutes}
+                    style={{
+                      border: 'none',
+                      background: 'transparent',
+                      color: 'var(--ios-blue)',
+                      fontSize: 12,
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                      padding: '0 6px',
+                    }}
+                  >
+                    По умолчанию
+                  </button>
+                )}
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7 }}>
+                {routes.map((r) => {
+                  const selected = myRouteIds.includes(r.id);
+                  return (
+                    <button
+                      key={r.id}
+                      type="button"
+                      onClick={() => onToggleMyRoute(r.id)}
+                      className="tabular"
+                      style={{
+                        border: selected ? `1px solid ${r.color}` : '0.5px solid var(--glass-rim-soft)',
+                        borderRadius: 999,
+                        padding: '6px 11px',
+                        fontSize: 13,
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        background: selected ? 'rgba(255, 255, 255, 0.12)' : 'var(--pill-bg)',
+                        color: selected ? 'var(--text-primary)' : 'var(--text-secondary)',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 6,
+                        opacity: selected ? 1 : 0.72,
+                      }}
+                    >
+                      <span
+                        style={{
+                          width: 7,
+                          height: 7,
+                          borderRadius: 999,
+                          background: r.color,
+                        }}
+                      />
+                      <span>№{r.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div style={{ flexShrink: 0 }}>
               <div className="ios-section-title">Расписание дня</div>
               <div
                 className="ios-segmented"
@@ -269,6 +349,10 @@ export function SimulatorSheet({
                   />
                 </label>
               </div>
+            </div>
+
+            <div style={{ fontSize: 11.5, color: 'var(--text-tertiary)', textAlign: 'center', paddingTop: 2, flexShrink: 0 }}>
+              Офлайн-база от {formatRuDate(generatedAt)} · Ханты-Мансийск
             </div>
           </div>
         </Drawer.Content>

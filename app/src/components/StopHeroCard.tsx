@@ -23,6 +23,7 @@ interface StopHeroCardProps {
   nowDate: Date;
   dayMode: DayMode;
   routeScope: RouteScope;
+  myRouteIds: string[];
   contextLabel?: string;
 }
 
@@ -41,9 +42,10 @@ export const StopHeroCard = memo(function StopHeroCard({
   nowDate,
   dayMode,
   routeScope,
+  myRouteIds,
   contextLabel,
 }: StopHeroCardProps) {
-  const dirGroups = getDirectionGroupsForScope(stop, routeScope);
+  const dirGroups = getDirectionGroupsForScope(stop, routeScope, myRouteIds);
   const useTwoCol = dirGroups.length === 2;
 
   return (
@@ -128,7 +130,14 @@ export const StopHeroCard = memo(function StopHeroCard({
         }}
       >
         {dirGroups.map((dg) => {
-          const { upcoming, serviceEndedToday } = getUpcomingForDirectionGroup(dg, nowDate, dayMode, routeScope, 3);
+          const { upcoming, serviceEndedToday } = getUpcomingForDirectionGroup(
+            dg,
+            nowDate,
+            dayMode,
+            routeScope,
+            3,
+            myRouteIds
+          );
           const first = upcoming[0];
           const nextOne = upcoming[1];
           const nextTwo = upcoming[2];
@@ -281,8 +290,9 @@ export const CompactStopCard = memo(function CompactStopCard({
   nowDate,
   dayMode,
   routeScope,
+  myRouteIds,
 }: Omit<StopHeroCardProps, 'contextLabel'>) {
-  const dirGroups = getDirectionGroupsForScope(stop, routeScope);
+  const dirGroups = getDirectionGroupsForScope(stop, routeScope, myRouteIds);
 
   return (
     <section className="ios-card" style={{ padding: '11px 13px', display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -323,7 +333,7 @@ export const CompactStopCard = memo(function CompactStopCard({
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         {dirGroups.map((dg) => {
-          const { upcoming } = getUpcomingForDirectionGroup(dg, nowDate, dayMode, routeScope, 1);
+          const { upcoming } = getUpcomingForDirectionGroup(dg, nowDate, dayMode, routeScope, 1, myRouteIds);
           const first = upcoming[0];
           const distinctNext = getDistinctNextStop(stop, dg, first?.nextStops);
 

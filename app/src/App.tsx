@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Capacitor } from '@capacitor/core';
+import { App as CapApp } from '@capacitor/app';
 import { Geolocation } from '@capacitor/geolocation';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import { Bus, Compass, MapPin, Moon, NavigationArrow, Path, Sun } from '@phosphor-icons/react';
@@ -13,6 +14,12 @@ import type {
   TransitDatabase,
 } from './types/transit';
 import { haversineMeters, resolveDayType } from './utils/scheduleEngine';
+import {
+  consumeWidgetLaunchTarget,
+  listenWidgetOpen,
+  syncWidgetConfig,
+  type WidgetLaunchTarget,
+} from './utils/widgetBridge';
 import { CompactStopCard, StopHeroCard } from './components/StopHeroCard';
 import { DirectionSheet } from './components/DirectionSheet';
 import { StopsTab } from './components/StopsTab';
@@ -23,6 +30,7 @@ import { AmbientBackdrop, LiquidGlassDefs } from './components/LiquidGlass';
 const DB = rawDb as TransitDatabase;
 const HM_CENTER = { lat: 61.0032, lon: 69.0189 };
 const SPRING_PILL = { type: 'spring' as const, stiffness: 420, damping: 32 };
+const DEFAULT_MY_ROUTES = ['1', '1a', '4', '8'];
 
 function loadStorage<T>(key: string, fallback: T): T {
   try {
@@ -38,6 +46,11 @@ export function App() {
   const [theme, setTheme] = useState<'dark' | 'light'>(() => loadStorage('hm_theme_v2', 'dark'));
   const [dayMode, setDayMode] = useState<DayMode>(() => loadStorage('hm_day_mode', 'auto'));
   const [routeScope, setRouteScope] = useState<RouteScope>(() => loadStorage('hm_route_scope', 'priority'));
+  const [myRouteIds, setMyRouteIds] = useState<string[]>(() => {
+    const saved = loadStorage<string[] | null>('hm_my_routes', null);
+    if (saved && saved.length > 0) return saved;
+    return DEFAULT_MY_ROUTES;
+  });
 
   const [pinnedIds, setPinnedIds] = useState<string[]>(() => {
     const saved = loadStorage<string[] | null>('hm_pinned_ids', null);
@@ -55,11 +68,14 @@ export function App() {
   const [nowTick, setNowTick] = useState<Date>(() => new Date());
   const [customTime, setCustomTime] = useState<string | null>(null);
 
+  const [selectedRouteId, setSelectedRouteId] = useState<string | null>(null);
   const [sheetSelection, setSheetSelection] = useState<{
     stop: StopCluster;
     dg: StopDirectionGroup;
   } | null>(null);
   const [simOpen, setSimOpen] = useState(false);
+
+  const lastGpsFetchRef = useRef<number>(0);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -84,6 +100,10 @@ export function App() {
   }, [routeScope]);
 
   useEffect(() => {
+    localStorage.setItem('hm_my_routes', JSON.stringify(myRouteIds));
+  }, [myRouteIds]);
+
+  useEffect(() => {
     localStorage.setItem('hm_pinned_ids', JSON.stringify(pinnedIds));
   }, [pinnedIds]);
 
@@ -92,7 +112,8 @@ export function App() {
     return () => clearInterval(id);
   }, []);
 
-  const applyGpsCoords = (lat: number, lon: number, switchIfInside: boolean) => {
+  const applyGpsCoords = useCallback((lat: number, lon: number, switchIfInside: boolean) => {
+    lastGpsFetchRef.current = Date.now();
     const coords = { lat, lon };
     setRealCoords(coords);
     const distToCity = haversineMeters(coords.lat, coords.lon, HM_CENTER.lat, HM_CENTER.lon);
@@ -103,9 +124,9 @@ export function App() {
       setGpsError(null);
       setGpsMode('real');
     }
-  };
+  }, []);
 
-  const requestRealGps = async (switchIfInside = false) => {
+  const requestRealGps = useCallback(async (switchIfInside = false) => {
     if (Capacitor.isNativePlatform()) {
       try {
         let perms = await Geolocation.checkPermissions();
@@ -145,11 +166,108 @@ export function App() {
       },
       { enableHighAccuracy: true, timeout: 7000, maximumAge: 30000 }
     );
-  };
+  }, [applyGpsCoords]);
 
   useEffect(() => {
     void requestRealGps(true);
+  }, [requestRealGps]);
+
+  const openFromWidgetTarget = useCallback((target: WidgetLaunchTarget | null) => {
+    if (!target?.stopId) return;
+    const stop = DB.stops.find((s) => s.id === target.stopId);
+    if (!stop || stop.directionGroups.length === 0) return;
+    const dg =
+      (target.dirId ? stop.directionGroups.find((d) => d.id === target.dirId) : undefined) ??
+      stop.directionGroups[0];
+    setSimOpen(false);
+    setActiveTab('nearby');
+    setSheetSelection({ stop, dg });
   }, []);
+
+  useEffect(() => {
+    void consumeWidgetLaunchTarget().then(openFromWidgetTarget);
+    return listenWidgetOpen(openFromWidgetTarget);
+  }, [openFromWidgetTarget]);
+
+  const navStateRef = useRef({
+    sheetSelection,
+    simOpen,
+    selectedRouteId,
+    activeTab,
+    gpsMode,
+  });
+  navStateRef.current = {
+    sheetSelection,
+    simOpen,
+    selectedRouteId,
+    activeTab,
+    gpsMode,
+  };
+
+  useEffect(() => {
+    const handleResume = () => {
+      setNowTick(new Date());
+      const st = navStateRef.current;
+      const stale = Date.now() - lastGpsFetchRef.current > 45_000;
+      if (st.gpsMode === 'real' && stale) {
+        void requestRealGps(true);
+      }
+    };
+
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') handleResume();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+
+    if (!Capacitor.isNativePlatform()) {
+      return () => {
+        document.removeEventListener('visibilitychange', onVisibility);
+      };
+    }
+
+    let backHandle: { remove: () => Promise<void> } | null = null;
+    let stateHandle: { remove: () => Promise<void> } | null = null;
+    let disposed = false;
+
+    CapApp.addListener('backButton', () => {
+      const st = navStateRef.current;
+      if (st.sheetSelection) {
+        setSheetSelection(null);
+      } else if (st.simOpen) {
+        setSimOpen(false);
+      } else if (st.activeTab === 'routes' && st.selectedRouteId) {
+        setSelectedRouteId(null);
+      } else if (st.activeTab !== 'nearby') {
+        setActiveTab('nearby');
+      } else {
+        void CapApp.minimizeApp();
+      }
+    })
+      .then((h) => {
+        if (disposed) void h.remove();
+        else backHandle = h;
+      })
+      .catch(() => {});
+
+    CapApp.addListener('appStateChange', ({ isActive }) => {
+      if (isActive) {
+        handleResume();
+        void consumeWidgetLaunchTarget().then(openFromWidgetTarget);
+      }
+    })
+      .then((h) => {
+        if (disposed) void h.remove();
+        else stateHandle = h;
+      })
+      .catch(() => {});
+
+    return () => {
+      disposed = true;
+      document.removeEventListener('visibilitychange', onVisibility);
+      void backHandle?.remove();
+      void stateHandle?.remove();
+    };
+  }, [requestRealGps, openFromWidgetTarget]);
 
   const effectiveNow = useMemo(() => {
     if (!customTime) return nowTick;
@@ -175,6 +293,16 @@ export function App() {
 
   const nearestItem = stopsByDistance[0];
 
+  useEffect(() => {
+    syncWidgetConfig({
+      pinnedIds,
+      myRouteIds,
+      routeScope,
+      dayMode,
+      nearestStopId: nearestItem?.stop.id ?? '',
+    });
+  }, [pinnedIds, myRouteIds, routeScope, dayMode, nearestItem?.stop.id]);
+
   const pinnedStops = useMemo(() => {
     return pinnedIds
       .map((id) => stopsByDistance.find((item) => item.stop.id === id))
@@ -187,11 +315,36 @@ export function App() {
     return stopsByDistance.filter((item) => !exclude.has(item.stop.id)).slice(0, 3);
   }, [stopsByDistance, nearestItem, pinnedIds]);
 
-  const togglePin = (stopId: string) => {
+  const togglePin = useCallback((stopId: string) => {
     setPinnedIds((prev) =>
       prev.includes(stopId) ? prev.filter((id) => id !== stopId) : [...prev, stopId]
     );
-  };
+  }, []);
+
+  const toggleMyRoute = useCallback((routeId: string) => {
+    setMyRouteIds((prev) => {
+      if (prev.includes(routeId)) {
+        if (prev.length <= 1) return prev;
+        return prev.filter((id) => id !== routeId);
+      }
+      return [...prev, routeId];
+    });
+  }, []);
+
+  const resetMyRoutes = useCallback(() => {
+    setMyRouteIds(DEFAULT_MY_ROUTES);
+  }, []);
+
+  const handleSelectDirection = useCallback((stop: StopCluster, dg: StopDirectionGroup) => {
+    setSheetSelection({ stop, dg });
+  }, []);
+
+  const myRoutesLabel = useMemo(() => {
+    const names = DB.routes.filter((r) => myRouteIds.includes(r.id)).map((r) => r.name);
+    if (names.length === 0) return 'Мои';
+    if (names.length <= 4) return names.join(' · ');
+    return `Мои (${names.length})`;
+  }, [myRouteIds]);
 
   const activeDayType = resolveDayType(effectiveNow, dayMode);
   const formattedClock = `${String(effectiveNow.getHours()).padStart(2, '0')}:${String(
@@ -309,7 +462,7 @@ export function App() {
             >
               {(
                 [
-                  ['priority', '1 · 1А · 4 · 8'],
+                  ['priority', myRoutesLabel],
                   ['all', 'Все маршруты'],
                 ] as [RouteScope, string][]
               ).map(([val, label]) => {
@@ -343,10 +496,11 @@ export function App() {
                 distanceMeters={nearestItem.dist}
                 isPinned={pinnedIds.includes(nearestItem.stop.id)}
                 onTogglePin={togglePin}
-                onSelectDirection={(stop, dg) => setSheetSelection({ stop, dg })}
+                onSelectDirection={handleSelectDirection}
                 nowDate={effectiveNow}
                 dayMode={dayMode}
                 routeScope={routeScope}
+                myRouteIds={myRouteIds}
                 contextLabel={gpsMode === 'real' ? 'Ближайшая по GPS' : `Рядом · ${activePreset.label}`}
               />
             )}
@@ -362,10 +516,11 @@ export function App() {
                       distanceMeters={dist}
                       isPinned={true}
                       onTogglePin={togglePin}
-                      onSelectDirection={(s, dg) => setSheetSelection({ stop: s, dg })}
+                      onSelectDirection={handleSelectDirection}
                       nowDate={effectiveNow}
                       dayMode={dayMode}
                       routeScope={routeScope}
+                      myRouteIds={myRouteIds}
                     />
                   ))}
                 </div>
@@ -383,10 +538,11 @@ export function App() {
                       distanceMeters={dist}
                       isPinned={pinnedIds.includes(stop.id)}
                       onTogglePin={togglePin}
-                      onSelectDirection={(s, dg) => setSheetSelection({ stop: s, dg })}
+                      onSelectDirection={handleSelectDirection}
                       nowDate={effectiveNow}
                       dayMode={dayMode}
                       routeScope={routeScope}
+                      myRouteIds={myRouteIds}
                     />
                   ))}
                 </div>
@@ -403,13 +559,21 @@ export function App() {
             nowDate={effectiveNow}
             dayMode={dayMode}
             routeScope={routeScope}
+            myRouteIds={myRouteIds}
             onTogglePin={togglePin}
-            onSelectDirection={(stop, dg) => setSheetSelection({ stop, dg })}
+            onSelectDirection={handleSelectDirection}
           />
         )}
 
         {activeTab === 'routes' && (
-          <RoutesTab routes={DB.routes} nowDate={effectiveNow} dayMode={dayMode} />
+          <RoutesTab
+            routes={DB.routes}
+            nowDate={effectiveNow}
+            dayMode={dayMode}
+            myRouteIds={myRouteIds}
+            selectedRouteId={selectedRouteId}
+            onSelectRouteId={setSelectedRouteId}
+          />
         )}
       </main>
 
@@ -455,6 +619,7 @@ export function App() {
           nowDate={effectiveNow}
           dayMode={dayMode}
           routeScope={routeScope}
+          myRouteIds={myRouteIds}
           onClose={() => setSheetSelection(null)}
         />
       )}
@@ -468,13 +633,18 @@ export function App() {
           customTime={customTime}
           dayMode={dayMode}
           nowDate={effectiveNow}
-          onUseRealGps={() => requestRealGps(false)}
+          routes={DB.routes}
+          myRouteIds={myRouteIds}
+          generatedAt={DB.generatedAt}
+          onUseRealGps={() => void requestRealGps(false)}
           onSelectPreset={(spot) => {
             setActivePreset(spot);
             setGpsMode('preset');
           }}
           onChangeDayMode={setDayMode}
           onSetCustomTime={setCustomTime}
+          onToggleMyRoute={toggleMyRoute}
+          onResetMyRoutes={resetMyRoutes}
           onClose={() => setSimOpen(false)}
         />
       )}

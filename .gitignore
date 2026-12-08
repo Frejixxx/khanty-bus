@@ -26,7 +26,13 @@ app/android/app/build/
 app/android/local.properties
 app/android/capacitor-cordova-android-plugins/
 app/android/app/src/main/assets/public/
+app/android/app/src/main/assets/widget_stops.json
 *.apk
 *.aab
 *.jks
 *.keystore
+
+# Local archives & unrelated workspace folders
+*.rar
+*.zip
+hmtpk-app/

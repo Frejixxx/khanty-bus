@@ -28,6 +28,7 @@ interface DirectionSheetProps {
   nowDate: Date;
   dayMode: DayMode;
   routeScope: RouteScope;
+  myRouteIds: string[];
   onClose: () => void;
 }
 
@@ -40,14 +41,16 @@ export function DirectionSheet({
   nowDate,
   dayMode,
   routeScope,
+  myRouteIds,
   onClose,
 }: DirectionSheetProps) {
   const [tab, setTab] = useState<'schedule' | 'stops'>('schedule');
   const [selectedRouteId, setSelectedRouteId] = useState<string | 'all'>('all');
+  const [showPassed, setShowPassed] = useState(false);
 
   const visibleBranches = useMemo(
-    () => filterBranches(directionGroup.branches, routeScope),
-    [directionGroup.branches, routeScope]
+    () => filterBranches(directionGroup.branches, routeScope, myRouteIds),
+    [directionGroup.branches, routeScope, myRouteIds]
   );
 
   const routePills = useMemo(() => {
@@ -66,8 +69,8 @@ export function DirectionSheet({
   }, [visibleBranches]);
 
   const { entries, dayType } = useMemo(
-    () => getFullDaySchedule(directionGroup, nowDate, dayMode, routeScope, selectedRouteId),
-    [directionGroup, nowDate, dayMode, routeScope, selectedRouteId]
+    () => getFullDaySchedule(directionGroup, nowDate, dayMode, routeScope, selectedRouteId, myRouteIds),
+    [directionGroup, nowDate, dayMode, routeScope, selectedRouteId, myRouteIds]
   );
 
   const groupedByHour = useMemo(() => {
@@ -80,6 +83,19 @@ export function DirectionSheet({
     }
     return [...map.entries()];
   }, [entries]);
+
+  const { passedHours, activeHours } = useMemo(() => {
+    const passed: typeof groupedByHour = [];
+    const active: typeof groupedByHour = [];
+    for (const item of groupedByHour) {
+      if (item[1].every((e) => e.passed)) passed.push(item);
+      else active.push(item);
+    }
+    return { passedHours: passed, activeHours: active };
+  }, [groupedByHour]);
+
+  const displayedHours =
+    showPassed || activeHours.length === 0 ? groupedByHour : activeHours;
 
   const branchChains = useMemo(() => {
     return visibleBranches.map((br) => {
@@ -320,73 +336,97 @@ export function DirectionSheet({
                       По этому фильтру рейсов нет
                     </div>
                   ) : (
-                    groupedByHour.map(([hour, list], hIdx) => (
-                      <div
-                        key={hour}
-                        style={{
-                          display: 'grid',
-                          gridTemplateColumns: '44px 1fr',
-                          gap: 10,
-                          padding: '10px 12px',
-                          borderTop: hIdx > 0 ? '0.5px solid var(--separator)' : 'none',
-                          alignItems: 'start',
-                        }}
-                      >
-                        <div
-                          className="tabular"
+                    <>
+                      {passedHours.length > 0 && activeHours.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setShowPassed((v) => !v)}
                           style={{
-                            fontSize: 15,
-                            fontWeight: 700,
-                            color: list.every((i) => i.passed) ? 'var(--text-tertiary)' : 'var(--text-secondary)',
-                            paddingTop: 4,
+                            width: '100%',
+                            border: 'none',
+                            background: 'rgba(255, 255, 255, 0.03)',
+                            borderBottom: '0.5px solid var(--separator)',
+                            padding: '9px 12px',
+                            fontSize: 12.5,
+                            fontWeight: 600,
+                            color: 'var(--ios-blue)',
+                            cursor: 'pointer',
+                            textAlign: 'center',
                           }}
                         >
-                          {hour}:
-                        </div>
-                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                          {list.map((e, i) => (
-                            <div
-                              key={`${e.routeId}-${e.time}-${i}`}
-                              className="tabular"
-                              style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: 5,
-                                padding: '4px 8px',
-                                borderRadius: 9,
-                                background: e.isNext
-                                  ? 'rgba(52, 211, 116, 0.16)'
-                                  : e.passed
-                                    ? 'transparent'
-                                    : 'var(--pill-bg)',
-                                border: e.isNext
-                                  ? '1px solid var(--ios-green)'
-                                  : e.passed
-                                    ? '0.5px solid transparent'
-                                    : '0.5px solid var(--glass-rim-soft)',
-                                opacity: e.passed ? 0.36 : 1,
-                              }}
-                            >
-                              <span
+                          {showPassed
+                            ? 'Скрыть прошедшие рейсы'
+                            : `Показать прошедшие (${passedHours[0][0]}:00 – ${passedHours[passedHours.length - 1][0]}:59)`}
+                        </button>
+                      )}
+                      {displayedHours.map(([hour, list], hIdx) => (
+                        <div
+                          key={hour}
+                          style={{
+                            display: 'grid',
+                            gridTemplateColumns: '44px 1fr',
+                            gap: 10,
+                            padding: '10px 12px',
+                            borderTop: hIdx > 0 ? '0.5px solid var(--separator)' : 'none',
+                            alignItems: 'start',
+                          }}
+                        >
+                          <div
+                            className="tabular"
+                            style={{
+                              fontSize: 15,
+                              fontWeight: 700,
+                              color: list.every((i) => i.passed) ? 'var(--text-tertiary)' : 'var(--text-secondary)',
+                              paddingTop: 4,
+                            }}
+                          >
+                            {hour}:
+                          </div>
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                            {list.map((e, i) => (
+                              <div
+                                key={`${e.routeId}-${e.time}-${i}`}
+                                className="tabular"
                                 style={{
-                                  width: 6.5,
-                                  height: 6.5,
-                                  borderRadius: 999,
-                                  background: e.routeColor,
-                                  flexShrink: 0,
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: 5,
+                                  padding: '4px 8px',
+                                  borderRadius: 9,
+                                  background: e.isNext
+                                    ? 'rgba(52, 211, 116, 0.16)'
+                                    : e.passed
+                                      ? 'transparent'
+                                      : 'var(--pill-bg)',
+                                  border: e.isNext
+                                    ? '1px solid var(--ios-green)'
+                                    : e.passed
+                                      ? '0.5px solid transparent'
+                                      : '0.5px solid var(--glass-rim-soft)',
+                                  opacity: e.passed ? 0.36 : 1,
                                 }}
-                              />
-                              <span style={{ fontSize: 13.5, fontWeight: e.isNext ? 700 : 600 }}>
-                                {e.time}
-                              </span>
-                              <span style={{ fontSize: 11, fontWeight: 700, color: e.routeColor }}>
-                                {e.routeName}
-                              </span>
-                            </div>
-                          ))}
+                              >
+                                <span
+                                  style={{
+                                    width: 6.5,
+                                    height: 6.5,
+                                    borderRadius: 999,
+                                    background: e.routeColor,
+                                    flexShrink: 0,
+                                  }}
+                                />
+                                <span style={{ fontSize: 13.5, fontWeight: e.isNext ? 700 : 600 }}>
+                                  {e.time}
+                                </span>
+                                <span style={{ fontSize: 11, fontWeight: 700, color: e.routeColor }}>
+                                  {e.routeName}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
                         </div>
-                      </div>
-                    ))
+                      ))}
+                    </>
                   )}
                 </div>
               </>

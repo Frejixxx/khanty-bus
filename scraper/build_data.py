@@ -780,7 +780,7 @@ def main():
     OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
     payload = {
         "city": "Ханты-Мансийск",
-        "source": "dep-hm.ru (М ДЭП)",
+        "source": "dep-hm.ru",
         "generatedAt": "2026-12-02",
         "routes": routes_out,
         "stops": sorted(clusters, key=lambda s: s["name"]),

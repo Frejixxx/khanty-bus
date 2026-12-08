@@ -10,17 +10,31 @@ interface RoutesTabProps {
   routes: TransitRoute[];
   nowDate: Date;
   dayMode: DayMode;
+  myRouteIds: string[];
+  selectedRouteId: string | null;
+  onSelectRouteId: (routeId: string | null) => void;
 }
 
 const SPRING_PILL = { type: 'spring' as const, stiffness: 420, damping: 32 };
 
-export function RoutesTab({ routes, nowDate, dayMode }: RoutesTabProps) {
-  const [selectedRoute, setSelectedRoute] = useState<TransitRoute | null>(null);
+export function RoutesTab({
+  routes,
+  nowDate,
+  dayMode,
+  myRouteIds,
+  selectedRouteId,
+  onSelectRouteId,
+}: RoutesTabProps) {
   const [dirIdx, setDirIdx] = useState(0);
   const [expandedStopKey, setExpandedStopKey] = useState<string | null>(null);
 
-  const primaryRoutes = useMemo(() => routes.filter((r) => r.priority), [routes]);
-  const otherRoutes = useMemo(() => routes.filter((r) => !r.priority), [routes]);
+  const selectedRoute = useMemo(
+    () => (selectedRouteId ? routes.find((r) => r.id === selectedRouteId) ?? null : null),
+    [routes, selectedRouteId]
+  );
+
+  const primaryRoutes = useMemo(() => routes.filter((r) => myRouteIds.includes(r.id)), [routes, myRouteIds]);
+  const otherRoutes = useMemo(() => routes.filter((r) => !myRouteIds.includes(r.id)), [routes, myRouteIds]);
 
   const serviceDate = useMemo(() => {
     const d = new Date(nowDate);
@@ -48,7 +62,7 @@ export function RoutesTab({ routes, nowDate, dayMode }: RoutesTabProps) {
           type="button"
           whileTap={{ scale: 0.96 }}
           onClick={() => {
-            setSelectedRoute(null);
+            onSelectRouteId(null);
             setDirIdx(0);
             setExpandedStopKey(null);
           }}
@@ -285,7 +299,11 @@ export function RoutesTab({ routes, nowDate, dayMode }: RoutesTabProps) {
           <button
             key={r.id}
             type="button"
-            onClick={() => setSelectedRoute(r)}
+            onClick={() => {
+              onSelectRouteId(r.id);
+              setDirIdx(0);
+              setExpandedStopKey(null);
+            }}
             style={{
               width: '100%',
               border: 'none',
@@ -341,8 +359,8 @@ export function RoutesTab({ routes, nowDate, dayMode }: RoutesTabProps) {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-      {renderGroup('Основные маршруты', primaryRoutes)}
-      {renderGroup('Остальные городские', otherRoutes)}
+      {primaryRoutes.length > 0 && renderGroup('Мои маршруты', primaryRoutes)}
+      {otherRoutes.length > 0 && renderGroup('Остальные городские', otherRoutes)}
     </div>
   );
 }

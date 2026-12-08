@@ -22,6 +22,7 @@ interface StopsTabProps {
   nowDate: Date;
   dayMode: DayMode;
   routeScope: RouteScope;
+  myRouteIds: string[];
   onTogglePin: (stopId: string) => void;
   onSelectDirection: (stop: StopCluster, dg: StopDirectionGroup) => void;
 }
@@ -36,6 +37,7 @@ export const StopsTab = memo(function StopsTab({
   nowDate,
   dayMode,
   routeScope,
+  myRouteIds,
   onTogglePin,
   onSelectDirection,
 }: StopsTabProps) {
@@ -186,8 +188,9 @@ export const StopsTab = memo(function StopsTab({
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {shown.map(({ stop, dist, routes }) => {
             const isPinned = pinnedIds.includes(stop.id);
-            const dirGroups = getDirectionGroupsForScope(stop, routeScope);
-            const visibleRoutes = routeScope === 'priority' ? routes.filter((r) => r.priority) : routes;
+            const dirGroups = getDirectionGroupsForScope(stop, routeScope, myRouteIds);
+            const visibleRoutes =
+              routeScope === 'priority' ? routes.filter((r) => myRouteIds.includes(r.id)) : routes;
             const displayRoutes = visibleRoutes.length > 0 ? visibleRoutes : routes;
 
             return (
@@ -258,7 +261,7 @@ export const StopsTab = memo(function StopsTab({
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                   {dirGroups.map((dg) => {
-                    const { upcoming } = getUpcomingForDirectionGroup(dg, nowDate, dayMode, routeScope, 1);
+                    const { upcoming } = getUpcomingForDirectionGroup(dg, nowDate, dayMode, routeScope, 1, myRouteIds);
                     const first = upcoming[0];
                     const distinctNext = getDistinctNextStop(stop, dg, first?.nextStops);
 

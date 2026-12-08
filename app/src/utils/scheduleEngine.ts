@@ -66,19 +66,34 @@ export function formatCountdown(minutesAway: number, isTomorrow = false): string
   return m === 0 ? `через ${h} ч` : `через ${h} ч ${m} мин`;
 }
 
-export function filterBranches(branches: DirectionBranch[], scope: RouteScope): DirectionBranch[] {
+function matchesFavorite(branch: DirectionBranch, myRouteIds?: string[]): boolean {
+  if (myRouteIds && myRouteIds.length > 0) {
+    return myRouteIds.includes(branch.routeId);
+  }
+  return branch.priority;
+}
+
+export function filterBranches(
+  branches: DirectionBranch[],
+  scope: RouteScope,
+  myRouteIds?: string[]
+): DirectionBranch[] {
   if (scope === 'all') return branches;
-  const prio = branches.filter((b) => b.priority);
+  const prio = branches.filter((b) => matchesFavorite(b, myRouteIds));
   return prio.length > 0 ? prio : branches;
 }
 
-export function hasPriorityBranches(dg: StopDirectionGroup): boolean {
-  return dg.branches.some((b) => b.priority);
+export function hasPriorityBranches(dg: StopDirectionGroup, myRouteIds?: string[]): boolean {
+  return dg.branches.some((b) => matchesFavorite(b, myRouteIds));
 }
 
-export function getDirectionGroupsForScope(stop: StopCluster, scope: RouteScope): StopDirectionGroup[] {
+export function getDirectionGroupsForScope(
+  stop: StopCluster,
+  scope: RouteScope,
+  myRouteIds?: string[]
+): StopDirectionGroup[] {
   if (scope === 'all') return stop.directionGroups;
-  const withPrio = stop.directionGroups.filter((dg) => hasPriorityBranches(dg));
+  const withPrio = stop.directionGroups.filter((dg) => hasPriorityBranches(dg, myRouteIds));
   return withPrio.length > 0 ? withPrio : stop.directionGroups;
 }
 
@@ -92,9 +107,10 @@ export function getUpcomingForDirectionGroup(
   nowDate: Date,
   dayMode: DayMode,
   scope: RouteScope,
-  limit = 6
+  limit = 6,
+  myRouteIds?: string[]
 ): { upcoming: UpcomingDeparture[]; serviceEndedToday: boolean; activeDayType: 'weekday' | 'weekend' } {
-  const branches = filterBranches(dg.branches, scope);
+  const branches = filterBranches(dg.branches, scope, myRouteIds);
   const nowHours = nowDate.getHours();
   const nowMinsToday = nowDate.getHours() * 60 + nowDate.getMinutes();
 
@@ -219,14 +235,15 @@ export function getFullDaySchedule(
   nowDate: Date,
   dayMode: DayMode,
   scope: RouteScope,
-  selectedRouteId: string | 'all' = 'all'
+  selectedRouteId: string | 'all' = 'all',
+  myRouteIds?: string[]
 ): { entries: FullDayEntry[]; dayType: 'weekday' | 'weekend' } {
   const serviceDate = new Date(nowDate);
   if (nowDate.getHours() < 4) serviceDate.setDate(serviceDate.getDate() - 1);
   const dayType = resolveDayType(serviceDate, dayMode);
   const nowSvc = getNowServiceMinutes(nowDate);
 
-  let branches = filterBranches(dg.branches, scope);
+  let branches = filterBranches(dg.branches, scope, myRouteIds);
   if (selectedRouteId !== 'all') {
     branches = branches.filter((b) => b.routeId === selectedRouteId);
   }
